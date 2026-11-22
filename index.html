@@ -249,7 +249,10 @@ tr:hover td { background: var(--surface2); }
       <label>אימייל</label>
       <input type="email" id="auth-email" placeholder="your@email.com" autocomplete="email">
       <label>סיסמה</label>
-      <input type="password" id="auth-pass" placeholder="••••••••" autocomplete="current-password">
+      <div style="position:relative">
+        <input type="password" id="auth-pass" placeholder="••••••••" autocomplete="current-password" style="padding-left:38px;width:100%;box-sizing:border-box">
+        <span onclick="togglePassVis('auth-pass',this)" title="הצג/הסתר סיסמה" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);cursor:pointer;color:var(--fg2);font-size:1.1rem;user-select:none">👁</span>
+      </div>
       <button class="btn-auth" onclick="signIn()">כניסה</button>
       <div class="auth-err" id="auth-err"></div>
       <div class="auth-link" onclick="showReset()">שכחתי סיסמה</div>
@@ -937,6 +940,18 @@ function userCanEditSubcat(catId) {
 // ══════════════════════════════════════════
 //  AUTH
 // ══════════════════════════════════════════
+function togglePassVis(inputId, eyeEl) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  if (inp.type === 'password') {
+    inp.type = 'text';
+    eyeEl.textContent = '🙈';
+  } else {
+    inp.type = 'password';
+    eyeEl.textContent = '👁';
+  }
+}
+
 async function signIn() {
   const email = document.getElementById('auth-email').value.trim();
   const pass = document.getElementById('auth-pass').value;
