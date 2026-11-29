@@ -336,7 +336,20 @@ tr:hover td { background: var(--surface2); }
         <div class="hdr-spacer" style="flex:1"></div>
         <input id="prod-search" placeholder="חיפוש..." oninput="renderProducts()">
         <select id="prod-cat-filter" onchange="renderProducts()"><option value="">כל הקטגוריות</option></select>
+        <select id="prod-status-filter" onchange="renderProducts()">
+          <option value="active">פעילים בלבד</option>
+          <option value="all">הכל</option>
+          <option value="inactive">לא פעילים</option>
+        </select>
         <button class="btn-sm btn-primary" onclick="openProductModal()">+ מוצר חדש</button>
+      </div>
+      <!-- סרגל פעולות אצווה -->
+      <div id="prod-bulk-bar" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:8px 14px;margin-bottom:8px;display:none;align-items:center;gap:10px;flex-wrap:wrap">
+        <span id="prod-bulk-count" style="font-size:.85rem;font-weight:600;color:var(--fg)"></span>
+        <button class="btn-sm" onclick="prodBulkToggleActive(true)">✅ סמן כפעיל</button>
+        <button class="btn-sm" onclick="prodBulkToggleActive(false)">🚫 סמן כלא פעיל</button>
+        <button class="btn-sm btn-danger" onclick="prodBulkDelete()">🗑 מחק נבחרים</button>
+        <button class="btn-sm" onclick="prodClearSelection()" style="margin-right:auto">ביטול בחירה</button>
       </div>
       <div class="card"><div class="tbl-wrap">
         <table>
@@ -522,7 +535,13 @@ tr:hover td { background: var(--surface2); }
       <div class="form-group" style="margin:0"><label>קטגוריה <span style="color:var(--fg3);font-weight:400">(סינון)</span></label><select id="sup-filter-cat" onchange="onSupFilterCatChange()"><option value="">הכל</option></select></div>
       <div class="form-group" style="margin:0"><label>תת-קטגוריה <span style="color:var(--fg3);font-weight:400">(סינון)</span></label><select id="sup-filter-subcat" onchange="onSupFilterChange()"><option value="">הכל</option></select></div>
     </div>
-    <div class="form-group"><label>מוצר *</label><select id="sup-product"></select></div>
+    <div class="form-group">
+      <label>מוצר *</label>
+      <select id="sup-product" onchange="onSupProductChange()"></select>
+      <div style="margin-top:4px" id="sup-add-product-link">
+        <span onclick="openQuickAddProduct('supply')" style="font-size:.8rem;color:var(--accent);cursor:pointer;text-decoration:underline">+ הוסף מוצר חדש לרשימה</span>
+      </div>
+    </div>
     <div id="sup-details-fields"></div>
     <div class="form-group"><label>כמות *</label><input type="number" id="sup-qty" min="0"></div>
     <div class="form-group"><label>מחיר ליחידה</label><input type="number" id="sup-price" step="0.01"></div>
@@ -545,7 +564,13 @@ tr:hover td { background: var(--surface2); }
       <div class="form-group" style="margin:0"><label>קטגוריה <span style="color:var(--fg3);font-weight:400">(סינון)</span></label><select id="cnt-filter-cat" onchange="onCntFilterCatChange()"><option value="">הכל</option></select></div>
       <div class="form-group" style="margin:0"><label>תת-קטגוריה <span style="color:var(--fg3);font-weight:400">(סינון)</span></label><select id="cnt-filter-subcat" onchange="onCntFilterChange()"><option value="">הכל</option></select></div>
     </div>
-    <div class="form-group"><label>מוצר *</label><select id="cnt-product"></select></div>
+    <div class="form-group">
+      <label>מוצר *</label>
+      <select id="cnt-product" onchange="onCntProductChange()"></select>
+      <div style="margin-top:4px">
+        <span onclick="openQuickAddProduct('count')" style="font-size:.8rem;color:var(--accent);cursor:pointer;text-decoration:underline">+ הוסף מוצר חדש לרשימה</span>
+      </div>
+    </div>
     <div id="cnt-details-fields"></div>
     <div class="form-group"><label>כמות *</label><input type="number" id="cnt-count" min="0"></div>
     <div class="form-group"><label>הערות</label><textarea id="cnt-notes" rows="2"></textarea></div>
@@ -553,6 +578,24 @@ tr:hover td { background: var(--surface2); }
       <button class="btn" onclick="closeModal('modal-count')">ביטול</button>
       <button class="btn btn-primary" onclick="saveCount()">שמור</button>
     </div>
+  </div>
+</div>
+
+<!-- מודל הוספה מהירה של מוצר מחלון אספקה/ספירה -->
+<div class="modal-backdrop" id="modal-quick-product">
+  <div class="modal">
+    <div class="modal-title">הוספת מוצר חדש לרשימה</div>
+    <p style="font-size:.82rem;color:var(--fg2);margin-bottom:12px">הוסף את הפרטים הבסיסיים. ניתן להשלים פרטים נוספים בטאב מוצרים.</p>
+    <input type="hidden" id="qp-caller">
+    <div class="form-group"><label>שם מוצר *</label><input id="qp-name" placeholder="שם המוצר"></div>
+    <div class="form-group"><label>קטגוריה *</label><select id="qp-cat" onchange="onQpCatChange()"><option value="">-- בחר קטגוריה --</option></select></div>
+    <div class="form-group"><label>תת-קטגוריה</label><select id="qp-subcat"><option value="">-- בחר תת-קטגוריה --</option></select></div>
+    <div class="form-group"><label>ברקוד</label><input id="qp-barcode" placeholder="אופציונלי"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('modal-quick-product')">ביטול</button>
+      <button class="btn btn-primary" onclick="saveQuickProduct()">הוסף מוצר</button>
+    </div>
+    <div class="auth-err" id="qp-err"></div>
   </div>
 </div>
 
@@ -1445,32 +1488,135 @@ function detailBadges(product) {
   return detailBadgesFromObj(product?.details);
 }
 
+let _prodSelected = new Set();
+
 function renderProducts() {
   const q = (document.getElementById('prod-search')?.value||'').toLowerCase();
   const catF = document.getElementById('prod-cat-filter')?.value||'';
+  const statusF = document.getElementById('prod-status-filter')?.value||'active';
   const catSel = document.getElementById('prod-cat-filter');
   const curCat = catSel.value;
   catSel.innerHTML = '<option value="">כל הקטגוריות</option>' + categories.map(c => '<option value="' + c.id + '"' + (c.id===curCat?' selected':'') + '>' + esc(c.name) + '</option>').join('');
-  let list = products.filter(p =>
-    (!catF || p.category_id === catF) &&
-    (!q || (p.name||'').toLowerCase().includes(q) || (p.barcode||'').toLowerCase().includes(q))
-  );
-  document.getElementById('prod-thead').innerHTML = '<tr><th>שם</th><th>ברקוד</th><th>קטגוריה</th><th>תת-קטגוריה</th><th>פרטים</th><th>מחיר</th><th>מלאי</th><th>פעולות</th></tr>';
+  let list = products.filter(p => {
+    if (catF && p.category_id !== catF) return false;
+    if (statusF === 'active' && p.is_active === false) return false;
+    if (statusF === 'inactive' && p.is_active !== false) return false;
+    if (q && !(p.name||'').toLowerCase().includes(q) && !(p.barcode||'').toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const canEdit = userCanEdit();
+  const ownerOnly = isOwner();
+  const allChecked = list.length > 0 && list.every(p => _prodSelected.has(p.id));
+  document.getElementById('prod-thead').innerHTML = '<tr>' +
+    (canEdit ? '<th style="width:32px"><input type="checkbox" ' + (allChecked?'checked':'') + ' onchange="prodToggleAll(this.checked)" title="בחר הכל"></th>' : '<th></th>') +
+    '<th>שם</th><th>ברקוד</th><th>קטגוריה</th><th>תת-קטגוריה</th><th>פרטים</th><th>מחיר</th><th>מלאי</th><th>פעולות</th></tr>';
   document.getElementById('prod-tbody').innerHTML = list.length ? list.map(p => {
     const stk = currentStock(p.id);
     const sub = getSubcat(p.subcategory_id);
     const inactive = p.is_active === false;
-    return '<tr' + (inactive ? ' style="opacity:.6"' : '') + '>' +
-      '<td><strong>' + esc(p.name) + '</strong>' + (inactive ? ' <span style="font-size:.7rem;background:var(--surface2);color:var(--fg3);padding:1px 6px;border-radius:8px;border:1px solid var(--border)">סיום</span>' : '') + '</td>' +
+    const checked = _prodSelected.has(p.id);
+    return '<tr' + (inactive ? ' style="opacity:.65"' : '') + '>' +
+      '<td>' + (canEdit ? '<input type="checkbox" ' + (checked?'checked':'') + ' onchange="prodOnCheck(\'' + p.id + '\',this.checked)">' : '') + '</td>' +
+      '<td><strong>' + esc(p.name) + '</strong>' + (inactive ? ' <span style="font-size:.7rem;background:var(--surface2);color:var(--fg3);padding:1px 6px;border-radius:8px;border:1px solid var(--border)">לא פעיל</span>' : '') + '</td>' +
       '<td style="font-size:.8rem;direction:ltr">' + esc(p.barcode||'—') + '</td>' +
       '<td>' + catBadge(p.category_id) + '</td>' +
       '<td style="font-size:.8rem;color:var(--fg2)">' + esc(sub?.name||'—') + '</td>' +
       '<td>' + detailBadges(p) + '</td>' +
       '<td class="tbl-num">' + fmtMoney(p.price) + '</td>' +
       '<td class="tbl-num" style="font-weight:700;color:' + (inactive?'var(--fg3)':(stk===0?'var(--err)':'var(--ok)')) + '">' + stk + '</td>' +
-      '<td><button class="btn-sm" onclick="editProduct(\'' + p.id + '\')">עריכה</button> <button class="btn-sm btn-danger" onclick="deleteProduct(\'' + p.id + '\')">מחק</button></td>' +
+      '<td>' +
+        (canEdit ? '<button class="btn-sm" onclick="editProduct(\'' + p.id + '\')">עריכה</button> ' : '') +
+        '<button class="btn-sm btn-danger" onclick="deleteProduct(\'' + p.id + '\')">מחק</button>' +
+      '</td>' +
       '</tr>';
-  }).join('') : '<tr><td colspan="8"><div class="empty">אין מוצרים</div></td></tr>';
+  }).join('') : '<tr><td colspan="9"><div class="empty">אין מוצרים</div></td></tr>';
+  _prodUpdateBulkBar();
+}
+
+function prodOnCheck(id, checked) {
+  if (checked) _prodSelected.add(id); else _prodSelected.delete(id);
+  _prodUpdateBulkBar();
+  // עדכן checkbox בראש הטבלה
+  const list = _prodVisibleList();
+  const allChk = document.querySelector('#prod-thead input[type=checkbox]');
+  if (allChk) allChk.checked = list.length > 0 && list.every(p => _prodSelected.has(p.id));
+}
+
+function prodToggleAll(checked) {
+  _prodVisibleList().forEach(p => { if (checked) _prodSelected.add(p.id); else _prodSelected.delete(p.id); });
+  _prodUpdateBulkBar();
+  renderProducts();
+}
+
+function prodClearSelection() {
+  _prodSelected.clear();
+  renderProducts();
+}
+
+function _prodVisibleList() {
+  const q = (document.getElementById('prod-search')?.value||'').toLowerCase();
+  const catF = document.getElementById('prod-cat-filter')?.value||'';
+  const statusF = document.getElementById('prod-status-filter')?.value||'active';
+  return products.filter(p => {
+    if (catF && p.category_id !== catF) return false;
+    if (statusF === 'active' && p.is_active === false) return false;
+    if (statusF === 'inactive' && p.is_active !== false) return false;
+    if (q && !(p.name||'').toLowerCase().includes(q) && !(p.barcode||'').toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+function _prodUpdateBulkBar() {
+  const bar = document.getElementById('prod-bulk-bar');
+  const cnt = _prodSelected.size;
+  if (bar) {
+    bar.style.display = cnt > 0 ? 'flex' : 'none';
+    const el = document.getElementById('prod-bulk-count');
+    if (el) el.textContent = cnt + ' מוצרים נבחרו';
+  }
+}
+
+async function prodBulkToggleActive(makeActive) {
+  const ids = [..._prodSelected];
+  if (!ids.length) return;
+  const names = ids.map(id => getProduct(id)?.name).filter(Boolean).slice(0,5).join('، ');
+  const action = makeActive ? 'להפעיל' : 'להשבית';
+  const effect = makeActive
+    ? 'המוצרים יופיעו שוב לבחירה באספקה/ספירה ויחושבו בחוסרים.'
+    : 'המוצרים לא יופיעו עוד בחוסרים ולא יהיו ניתנים לבחירה חדשה. ההיסטוריה תישמר.';
+  if (!confirm('אתה עומד ' + action + ' ' + ids.length + ' מוצרים:\n' + names + (ids.length>5?'\n...' :'') + '\n\n' + effect + '\n\nלהמשיך?')) return;
+  for (const id of ids) {
+    await sb('products?id=eq.' + id, { method: 'PATCH', body: { is_active: makeActive }, prefer: 'return=minimal' });
+    const idx = products.findIndex(p => p.id === id);
+    if (idx !== -1) products[idx].is_active = makeActive;
+  }
+  _prodSelected.clear();
+  renderProducts(); renderDashboard();
+}
+
+async function prodBulkDelete() {
+  if (!isOwner()) { alert('רק הבעלים יכול למחוק מוצרים'); return; }
+  const ids = [..._prodSelected];
+  if (!ids.length) return;
+  // חלק את המוצרים — יש היסטוריה / אין היסטוריה
+  const withHistory = ids.filter(id => supply.some(s=>s.product_id===id) || counts.some(c=>c.product_id===id));
+  const withoutHistory = ids.filter(id => !withHistory.includes(id));
+  let msg = 'אתה עומד לבצע פעולת מחיקה על ' + ids.length + ' מוצרים:\n\n';
+  if (withoutHistory.length) msg += '✅ ' + withoutHistory.length + ' מוצרים ללא היסטוריה — יימחקו לצמיתות.\n';
+  if (withHistory.length) msg += '⚠️ ' + withHistory.length + ' מוצרים עם היסטוריה — יושבתו (לא פעיל) במקום נמחקים.\n';
+  msg += '\nפעולה זו אינה הפיכה. להמשיך?';
+  if (!confirm(msg)) return;
+  for (const id of withoutHistory) {
+    await sb('products?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
+    products = products.filter(p => p.id !== id);
+  }
+  for (const id of withHistory) {
+    await sb('products?id=eq.' + id, { method: 'PATCH', body: { is_active: false }, prefer: 'return=minimal' });
+    const idx = products.findIndex(p => p.id === id);
+    if (idx !== -1) products[idx].is_active = false;
+  }
+  _prodSelected.clear();
+  renderProducts(); renderDashboard();
 }
 
 // עדכון שדות דינמיים כשמשנים תת-קטגוריה
@@ -1591,10 +1737,84 @@ async function saveProduct() {
 }
 
 async function deleteProduct(id) {
-  if (!confirm('למחוק מוצר זה?')) return;
+  if (!isOwner()) { alert('רק הבעלים יכול למחוק מוצרים'); return; }
+  // בדוק אם יש היסטוריה
+  const hasSupply = supply.some(s => s.product_id === id);
+  const hasCount = counts.some(c => c.product_id === id);
+  if (hasSupply || hasCount) {
+    const p = getProduct(id);
+    const choice = confirm(
+      'למוצר "' + (p?.name||'') + '" יש היסטוריית ' +
+      (hasSupply && hasCount ? 'אספקות וספירות' : hasSupply ? 'אספקות' : 'ספירות') + '.\n' +
+      'לא ניתן למחוק מוצר עם היסטוריה.\n\n' +
+      'לחץ אישור כדי להשבית את המוצר (לא פעיל) במקום למחוק.'
+    );
+    if (!choice) return;
+    await sb('products?id=eq.' + id, { method: 'PATCH', body: { is_active: false }, prefer: 'return=minimal' });
+    const idx = products.findIndex(p => p.id === id);
+    if (idx !== -1) products[idx].is_active = false;
+    renderProducts(); renderDashboard();
+    return;
+  }
+  if (!confirm('למחוק מוצר זה לצמיתות? פעולה זו אינה הפיכה.')) return;
   await sb('products?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
   products = products.filter(p => p.id !== id);
   renderProducts(); renderDashboard();
+}
+
+// הוספה מהירה של מוצר מחלון אספקה/ספירה
+function openQuickAddProduct(caller) {
+  if (!userCanEdit()) { alert('אין לך הרשאה להוסיף מוצרים'); return; }
+  document.getElementById('qp-caller').value = caller;
+  document.getElementById('qp-name').value = '';
+  document.getElementById('qp-barcode').value = '';
+  document.getElementById('qp-err').textContent = '';
+  // מלא קטגוריות
+  const allowedCats = currentDbUser?.allowed_categories;
+  const availCats = categories.filter(c => !allowedCats || allowedCats.length === 0 || allowedCats.includes(c.id));
+  document.getElementById('qp-cat').innerHTML = '<option value="">-- בחר קטגוריה --</option>' +
+    availCats.map(c => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('');
+  document.getElementById('qp-subcat').innerHTML = '<option value="">-- בחר תת-קטגוריה --</option>';
+  document.getElementById('modal-quick-product').classList.add('open');
+}
+
+function onQpCatChange() {
+  const catId = document.getElementById('qp-cat').value;
+  const subs = subcategories.filter(s => s.category_id === catId);
+  document.getElementById('qp-subcat').innerHTML = '<option value="">-- ללא תת-קטגוריה --</option>' +
+    subs.map(s => '<option value="' + s.id + '">' + esc(s.name) + '</option>').join('');
+}
+
+async function saveQuickProduct() {
+  const name = document.getElementById('qp-name').value.trim();
+  const catId = document.getElementById('qp-cat').value;
+  const subcatId = document.getElementById('qp-subcat').value;
+  const barcode = document.getElementById('qp-barcode').value.trim();
+  const caller = document.getElementById('qp-caller').value;
+  const errEl = document.getElementById('qp-err');
+  if (!name) { errEl.textContent = 'נא להזין שם מוצר'; return; }
+  if (!catId) { errEl.textContent = 'נא לבחור קטגוריה'; return; }
+  // בדוק כפילות שם
+  const dup = products.find(p => p.name.trim().toLowerCase() === name.toLowerCase() && p.category_id === catId);
+  if (dup) { errEl.textContent = 'מוצר בשם זה כבר קיים בקטגוריה זו'; return; }
+  errEl.textContent = '';
+  const body = { name, owner_id: orgOwnerId(), category_id: catId, is_active: true };
+  if (subcatId) body.subcategory_id = subcatId;
+  if (barcode) body.barcode = barcode;
+  const [newProd] = await sb('products', { method: 'POST', body, prefer: 'return=representation' });
+  if (!newProd) { errEl.textContent = 'שגיאה בשמירה, נסה שוב'; return; }
+  products.push(newProd);
+  closeModal('modal-quick-product');
+  // בחר את המוצר החדש בחלון הרלוונטי
+  if (caller === 'supply') {
+    _filterProductsForModal('sup-product','sup-filter-cat','sup-filter-subcat', newProd.id);
+    document.getElementById('sup-product').value = newProd.id;
+    onSupProductChange();
+  } else if (caller === 'count') {
+    _filterProductsForModal('cnt-product','cnt-filter-cat','cnt-filter-subcat', newProd.id);
+    document.getElementById('cnt-product').value = newProd.id;
+    onCntProductChange();
+  }
 }
 
 // ══════════════════════════════════════════
@@ -1704,16 +1924,27 @@ function _filterProductsForModal(prodSelId, catSelId, subcatSelId, currentProdId
   let filtered = products;
   if (catVal) filtered = filtered.filter(p => p.category_id === catVal);
   if (subcatVal) filtered = filtered.filter(p => p.subcategory_id === subcatVal);
+  const active = filtered.filter(p => p.is_active !== false);
+  const inactive = filtered.filter(p => p.is_active === false);
   const prodSel = document.getElementById(prodSelId);
   if (!prodSel) return;
-  prodSel.innerHTML = '<option value="">בחר מוצר...</option>' + filtered.map(p =>
+  let html = '<option value="">בחר מוצר...</option>';
+  html += active.map(p =>
     '<option value="' + p.id + '"' + (p.id===currentProdId?' selected':'') + '>' + esc(p.name) + '</option>'
   ).join('');
+  if (inactive.length) {
+    html += '<option disabled>─── לא פעיל ───</option>';
+    html += inactive.map(p =>
+      '<option value="' + p.id + '"' + (p.id===currentProdId?' selected':'') + ' style="color:var(--fg3)">' + esc(p.name) + ' (לא פעיל)</option>'
+    ).join('');
+  }
+  prodSel.innerHTML = html;
   if (currentProdId && filtered.find(p => p.id === currentProdId)) prodSel.value = currentProdId;
   else if (currentProdId) {
-    // מוצר קיים שלא בפילטר — הוסף אותו
     const existing = getProduct(currentProdId);
-    if (existing) prodSel.innerHTML += '<option value="' + currentProdId + '" selected>' + esc(existing.name) + '</option>';
+    if (existing) {
+      prodSel.innerHTML += '<option value="' + currentProdId + '" selected style="color:var(--fg3)">' + esc(existing.name) + (existing.is_active===false?' (לא פעיל)':'') + '</option>';
+    }
     prodSel.value = currentProdId;
   }
 }
