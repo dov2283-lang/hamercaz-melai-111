@@ -537,12 +537,15 @@ tr:hover td { background: var(--surface2); }
     </div>
     <div class="form-group">
       <label>מוצר *</label>
-      <select id="sup-product" onchange="onSupProductChange()"></select>
-      <div style="margin-top:4px" id="sup-add-product-link">
-        <span onclick="openQuickAddProduct('supply')" style="font-size:.8rem;color:var(--accent);cursor:pointer;text-decoration:underline">+ הוסף מוצר חדש לרשימה</span>
-      </div>
+      <select id="sup-product-base" onchange="onSupBaseProductChange()"></select>
+      <input type="hidden" id="sup-product">
     </div>
     <div id="sup-details-fields"></div>
+    <!-- אינדיקטור מוצר שזוהה / לא זוהה -->
+    <div id="sup-product-match" style="margin-top:-4px;margin-bottom:8px;font-size:.82rem;display:none"></div>
+    <div style="margin-top:4px;margin-bottom:8px" id="sup-add-product-link" style="display:none">
+      <span onclick="openQuickAddProduct('supply')" style="font-size:.8rem;color:var(--accent);cursor:pointer;text-decoration:underline">+ הוסף מוצר חדש לרשימה</span>
+    </div>
     <div class="form-group"><label>כמות *</label><input type="number" id="sup-qty" min="0"></div>
     <div class="form-group"><label>מחיר ליחידה</label><input type="number" id="sup-price" step="0.01"></div>
     <div class="form-group"><label>ספק</label><select id="sup-vendor"></select></div>
@@ -566,12 +569,15 @@ tr:hover td { background: var(--surface2); }
     </div>
     <div class="form-group">
       <label>מוצר *</label>
-      <select id="cnt-product" onchange="onCntProductChange()"></select>
-      <div style="margin-top:4px">
-        <span onclick="openQuickAddProduct('count')" style="font-size:.8rem;color:var(--accent);cursor:pointer;text-decoration:underline">+ הוסף מוצר חדש לרשימה</span>
-      </div>
+      <select id="cnt-product-base" onchange="onCntBaseProductChange()"></select>
+      <input type="hidden" id="cnt-product">
     </div>
     <div id="cnt-details-fields"></div>
+    <!-- אינדיקטור מוצר שזוהה / לא זוהה -->
+    <div id="cnt-product-match" style="margin-top:-4px;margin-bottom:8px;font-size:.82rem;display:none"></div>
+    <div style="margin-top:4px;margin-bottom:8px" id="cnt-add-product-link" style="display:none">
+      <span onclick="openQuickAddProduct('count')" style="font-size:.8rem;color:var(--accent);cursor:pointer;text-decoration:underline">+ הוסף מוצר חדש לרשימה</span>
+    </div>
     <div class="form-group"><label>כמות *</label><input type="number" id="cnt-count" min="0"></div>
     <div class="form-group"><label>הערות</label><textarea id="cnt-notes" rows="2"></textarea></div>
     <div class="modal-actions">
@@ -1807,13 +1813,34 @@ async function saveQuickProduct() {
   closeModal('modal-quick-product');
   // בחר את המוצר החדש בחלון הרלוונטי
   if (caller === 'supply') {
-    _filterProductsForModal('sup-product','sup-filter-cat','sup-filter-subcat', newProd.id);
+    // רענן תפריט הבסיסי וסמן את המוצר החדש
+    _fillBaseProductSelect('sup-product-base', 'sup-filter-cat', 'sup-filter-subcat', null, null, null);
+    // בחר את המוצר החדש כמוצר הבסיסי
+    const supBaseSel = document.getElementById('sup-product-base');
+    if (supBaseSel) {
+      // מצא option שמתאים לשם המוצר החדש
+      const opt = [...supBaseSel.options].find(o => {
+        const p = getProduct(o.value);
+        return p && p.name === newProd.name && p.category_id === newProd.category_id;
+      });
+      if (opt) supBaseSel.value = opt.value;
+    }
     document.getElementById('sup-product').value = newProd.id;
-    onSupProductChange();
+    _renderDetailFields('sup-details-fields', 'sup-product-match', 'sup-product', 'sup-add-product-link',
+      document.getElementById('sup-product-base')?.value, newProd.details || {});
   } else if (caller === 'count') {
-    _filterProductsForModal('cnt-product','cnt-filter-cat','cnt-filter-subcat', newProd.id);
+    _fillBaseProductSelect('cnt-product-base', 'cnt-filter-cat', 'cnt-filter-subcat', null, null, null);
+    const cntBaseSel = document.getElementById('cnt-product-base');
+    if (cntBaseSel) {
+      const opt = [...cntBaseSel.options].find(o => {
+        const p = getProduct(o.value);
+        return p && p.name === newProd.name && p.category_id === newProd.category_id;
+      });
+      if (opt) cntBaseSel.value = opt.value;
+    }
     document.getElementById('cnt-product').value = newProd.id;
-    onCntProductChange();
+    _renderDetailFields('cnt-details-fields', 'cnt-product-match', 'cnt-product', 'cnt-add-product-link',
+      document.getElementById('cnt-product-base')?.value, newProd.details || {});
   }
 }
 
@@ -1918,34 +1945,68 @@ function _buildModalCatFilter(catSelId, subcatSelId, filterFn) {
   if (subcatSel) { subcatSel.innerHTML = '<option value="">הכל</option>'; subcatSel.value = ''; }
 }
 
-function _filterProductsForModal(prodSelId, catSelId, subcatSelId, currentProdId) {
-  const catVal = document.getElementById(catSelId)?.value || '';
-  const subcatVal = document.getElementById(subcatSelId)?.value || '';
-  let filtered = products;
+// מחזיר רשימת שמות ייחודיים של מוצרים (ללא קומבינציות) לפי פילטר קטגוריה
+function _getUniqueProductNames(catVal, subcatVal) {
+  let filtered = products.filter(p => p.is_active !== false);
   if (catVal) filtered = filtered.filter(p => p.category_id === catVal);
   if (subcatVal) filtered = filtered.filter(p => p.subcategory_id === subcatVal);
-  const active = filtered.filter(p => p.is_active !== false);
-  const inactive = filtered.filter(p => p.is_active === false);
-  const prodSel = document.getElementById(prodSelId);
-  if (!prodSel) return;
-  let html = '<option value="">בחר מוצר...</option>';
-  html += active.map(p =>
-    '<option value="' + p.id + '"' + (p.id===currentProdId?' selected':'') + '>' + esc(p.name) + '</option>'
-  ).join('');
-  if (inactive.length) {
-    html += '<option disabled>─── לא פעיל ───</option>';
-    html += inactive.map(p =>
-      '<option value="' + p.id + '"' + (p.id===currentProdId?' selected':'') + ' style="color:var(--fg3)">' + esc(p.name) + ' (לא פעיל)</option>'
-    ).join('');
+  // קיבוץ לפי name+category — מחזיר מוצר "בסיסי" לכל שם
+  const seen = new Map();
+  for (const p of filtered) {
+    const key = p.name + '|' + p.category_id + '|' + (p.subcategory_id||'');
+    if (!seen.has(key)) seen.set(key, p);
   }
-  prodSel.innerHTML = html;
-  if (currentProdId && filtered.find(p => p.id === currentProdId)) prodSel.value = currentProdId;
-  else if (currentProdId) {
-    const existing = getProduct(currentProdId);
-    if (existing) {
-      prodSel.innerHTML += '<option value="' + currentProdId + '" selected style="color:var(--fg3)">' + esc(existing.name) + (existing.is_active===false?' (לא פעיל)':'') + '</option>';
-    }
-    prodSel.value = currentProdId;
+  return [...seen.values()];
+}
+
+// מזהה מוצר מדויק לפי שם בסיסי + details שהוזנו
+function _matchProductByDetails(baseProductId, detailsObj) {
+  const base = getProduct(baseProductId);
+  if (!base) return null;
+  // נרמול: מיון מפתחות + השוואת ערכים כ-string
+  const normalize = (d) => {
+    if (!d || typeof d !== 'object') return '{}';
+    const sorted = {};
+    Object.keys(d).sort().forEach(k => { if (d[k] !== '' && d[k] !== null && d[k] !== undefined) sorted[k] = String(d[k]); });
+    return JSON.stringify(sorted);
+  };
+  const targetNorm = normalize(detailsObj);
+  // חפש בין כל המוצרים עם אותו שם וקטגוריה
+  return products.find(p =>
+    p.name === base.name &&
+    p.category_id === base.category_id &&
+    (p.subcategory_id||'') === (base.subcategory_id||'') &&
+    normalize(p.details) === targetNorm
+  ) || null;
+}
+
+// ממלא את תפריט הבחירה הבסיסי (שמות ייחודיים)
+function _fillBaseProductSelect(selId, catSelId, subcatSelId, currentBaseName, currentCat, currentSubcat) {
+  const catVal = document.getElementById(catSelId)?.value || currentCat || '';
+  const subcatVal = document.getElementById(subcatSelId)?.value || currentSubcat || '';
+  const baseList = _getUniqueProductNames(catVal, subcatVal);
+  const sel = document.getElementById(selId);
+  if (!sel) return;
+  sel.innerHTML = '<option value="">בחר מוצר...</option>' +
+    baseList.map(p =>
+      '<option value="' + p.id + '"' + (p.name===currentBaseName && p.category_id===(currentCat||catVal) ? ' selected' : '') + '>' + esc(p.name) + '</option>'
+    ).join('');
+}
+
+// הישן — נשמר לתאימות אחורה
+function _filterProductsForModal(prodSelId, catSelId, subcatSelId, currentProdId) {
+  const baseSelId = prodSelId.replace('-product', '-product-base');
+  const baseSel = document.getElementById(baseSelId);
+  if (baseSel) {
+    // גישה חדשה: תפריט שמות ייחודיים
+    const current = currentProdId ? getProduct(currentProdId) : null;
+    const catVal = document.getElementById(catSelId)?.value || '';
+    const subcatVal = document.getElementById(subcatSelId)?.value || '';
+    _fillBaseProductSelect(baseSelId, catSelId, subcatSelId, current?.name, current?.category_id, current?.subcategory_id);
+    if (current) baseSel.value = current.id.split('|')[0] || '';
+    // מצא product_id מלא ב-hidden
+    const hiddenSel = document.getElementById(prodSelId);
+    if (hiddenSel && currentProdId) hiddenSel.value = currentProdId;
   }
 }
 
@@ -1957,12 +2018,16 @@ function onSupFilterCatChange() {
     '<option value="' + s.id + '">' + esc(s.name) + '</option>'
   ).join('');
   subcatSel.value = '';
-  _filterProductsForModal('sup-product', 'sup-filter-cat', 'sup-filter-subcat',
-    document.getElementById('sup-product').value);
+  _fillBaseProductSelect('sup-product-base', 'sup-filter-cat', 'sup-filter-subcat', null, null, null);
+  document.getElementById('sup-details-fields').innerHTML = '';
+  document.getElementById('sup-product-match').style.display = 'none';
+  document.getElementById('sup-product').value = '';
 }
 function onSupFilterChange() {
-  _filterProductsForModal('sup-product', 'sup-filter-cat', 'sup-filter-subcat',
-    document.getElementById('sup-product').value);
+  _fillBaseProductSelect('sup-product-base', 'sup-filter-cat', 'sup-filter-subcat', null, null, null);
+  document.getElementById('sup-details-fields').innerHTML = '';
+  document.getElementById('sup-product-match').style.display = 'none';
+  document.getElementById('sup-product').value = '';
 }
 function onCntFilterCatChange() {
   const catVal = document.getElementById('cnt-filter-cat').value;
@@ -1972,12 +2037,16 @@ function onCntFilterCatChange() {
     '<option value="' + s.id + '">' + esc(s.name) + '</option>'
   ).join('');
   subcatSel.value = '';
-  _filterProductsForModal('cnt-product', 'cnt-filter-cat', 'cnt-filter-subcat',
-    document.getElementById('cnt-product').value);
+  _fillBaseProductSelect('cnt-product-base', 'cnt-filter-cat', 'cnt-filter-subcat', null, null, null);
+  document.getElementById('cnt-details-fields').innerHTML = '';
+  document.getElementById('cnt-product-match').style.display = 'none';
+  document.getElementById('cnt-product').value = '';
 }
 function onCntFilterChange() {
-  _filterProductsForModal('cnt-product', 'cnt-filter-cat', 'cnt-filter-subcat',
-    document.getElementById('cnt-product').value);
+  _fillBaseProductSelect('cnt-product-base', 'cnt-filter-cat', 'cnt-filter-subcat', null, null, null);
+  document.getElementById('cnt-details-fields').innerHTML = '';
+  document.getElementById('cnt-product-match').style.display = 'none';
+  document.getElementById('cnt-product').value = '';
 }
 
 function openSupplyModal(id) {
@@ -1988,6 +2057,10 @@ function openSupplyModal(id) {
   document.getElementById('sup-qty').value = s?.qty || '';
   document.getElementById('sup-price').value = s?.price || '';
   document.getElementById('sup-notes').value = s?.notes || '';
+  document.getElementById('sup-details-fields').innerHTML = '';
+  document.getElementById('sup-product-match').style.display = 'none';
+  document.getElementById('sup-product').value = '';
+  document.getElementById('sup-add-product-link').style.display = 'none';
   // אתחל פילטרי קטגוריה
   _buildModalCatFilter('sup-filter-cat', 'sup-filter-subcat');
   // אם עריכה — סנן לפי קטגוריית המוצר
@@ -1996,44 +2069,120 @@ function openSupplyModal(id) {
     if (sp?.category_id) {
       document.getElementById('sup-filter-cat').value = sp.category_id;
       onSupFilterCatChange();
-      if (sp?.subcategory_id) {
-        document.getElementById('sup-filter-subcat').value = sp.subcategory_id;
-      }
+      if (sp?.subcategory_id) document.getElementById('sup-filter-subcat').value = sp.subcategory_id;
     }
   }
-  _filterProductsForModal('sup-product', 'sup-filter-cat', 'sup-filter-subcat', s?.product_id || '');
-  const supProdSel = document.getElementById('sup-product');
-  supProdSel.onchange = () => onSupProductChange();
+  // מלא תפריט שמות ייחודיים
+  _fillBaseProductSelect('sup-product-base', 'sup-filter-cat', 'sup-filter-subcat', null, null, null);
   document.getElementById('sup-vendor').innerHTML = '<option value="">ללא ספק</option>' + suppliers.map(v => '<option value="' + v.id + '"' + (v.id===s?.supplier_id?' selected':'') + '>' + esc(v.name) + '</option>').join('');
-  onSupProductChange(s);
+  if (s) onSupProductChange(s);
   document.getElementById('modal-supply').classList.add('open');
 }
 
-function onSupProductChange(existingSupply) {
-  const prodId = document.getElementById('sup-product')?.value;
-  const container = document.getElementById('sup-details-fields');
+// ממלא שדות פרטים ומזהה קומבינציה — משותף לאספקה וספירה
+function _renderDetailFields(containerId, matchDivId, hiddenProdId, addLinkId, baseProdId, existingDetails) {
+  const container = document.getElementById(containerId);
+  const matchDiv = document.getElementById(matchDivId);
+  const hiddenEl = document.getElementById(hiddenProdId);
   if (!container) return;
-  const prod = getProduct(prodId);
-  if (!prod) { container.innerHTML = ''; return; }
+  const prod = getProduct(baseProdId);
+  if (!prod) {
+    container.innerHTML = '';
+    if (matchDiv) matchDiv.style.display = 'none';
+    if (hiddenEl) hiddenEl.value = '';
+    return;
+  }
   const detailTypes = getDetailTypes(prod.subcategory_id);
-  if (!detailTypes.length) { container.innerHTML = ''; return; }
-  const existing = existingSupply?.details || prod.details || {};
+  if (!detailTypes.length) {
+    // אין פרטים נוספים — המוצר הבסיסי הוא המוצר המדויק
+    container.innerHTML = '';
+    if (hiddenEl) hiddenEl.value = prod.id;
+    if (matchDiv) { matchDiv.style.display = 'none'; }
+    if (addLinkId) document.getElementById(addLinkId).style.display = 'none';
+    return;
+  }
+  const existing = existingDetails || {};
   const subcat = getSubcat(prod.subcategory_id);
   container.innerHTML =
     '<div class="details-section-title">📋 פרטים — ' + esc(subcat?.name||prod.name||'') + '</div>' +
     '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">' +
     detailTypes.map(dt => {
       const val = existing[dt.label] !== undefined ? existing[dt.label] : '';
+      const changeCall = 'onDetailFieldChange(\'' + containerId + '\',\'' + matchDivId + '\',\'' + hiddenProdId + '\',\'' + (addLinkId||'') + '\')';
       if (dt.inputType === 'number') {
-        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><input type="number" data-detail="' + esc(dt.label) + '" value="' + esc(String(val)) + '" step="any"></div>';
+        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><input type="number" data-detail="' + esc(dt.label) + '" value="' + esc(String(val)) + '" step="any" oninput="' + changeCall + '"></div>';
       } else if (dt.allowedValues && dt.allowedValues.length) {
         const opts = dt.allowedValues.map(v => '<option value="' + esc(String(v)) + '"' + (String(v)===String(val)?' selected':'') + '>' + esc(String(v)) + '</option>').join('');
-        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><select data-detail="' + esc(dt.label) + '"><option value="">—</option>' + opts + '</select></div>';
+        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><select data-detail="' + esc(dt.label) + '" onchange="' + changeCall + '"><option value="">—</option>' + opts + '</select></div>';
       } else {
-        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><input type="text" data-detail="' + esc(dt.label) + '" value="' + esc(String(val)) + '"></div>';
+        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><input type="text" data-detail="' + esc(dt.label) + '" value="' + esc(String(val)) + '" oninput="' + changeCall + '"></div>';
       }
     }).join('') +
     '</div>';
+  // זיהוי ראשוני של קומבינציה
+  onDetailFieldChange(containerId, matchDivId, hiddenProdId, addLinkId||'');
+}
+
+// נקרא בכל שינוי בשדות פרטים — מזהה קומבינציה ומעדכן אינדיקטור
+function onDetailFieldChange(containerId, matchDivId, hiddenProdId, addLinkId) {
+  const container = document.getElementById(containerId);
+  const matchDiv = document.getElementById(matchDivId);
+  const hiddenEl = document.getElementById(hiddenProdId);
+  if (!container || !hiddenEl) return;
+  // קרא שדות פרטים נוכחיים
+  const fields = container.querySelectorAll('[data-detail]');
+  const detailsObj = {};
+  fields.forEach(el => {
+    const k = el.getAttribute('data-detail');
+    const v = el.value.trim();
+    if (v) detailsObj[k] = el.type==='number' ? (parseFloat(v)||v) : v;
+  });
+  // שם הבסיס — ממוצר ב-hidden או מ-select הבסיסי
+  const baseSelId = hiddenProdId.replace('-product', '-product-base');
+  const baseProdId = document.getElementById(baseSelId)?.value;
+  const matched = baseProdId ? _matchProductByDetails(baseProdId, detailsObj) : null;
+  if (matchDiv) {
+    matchDiv.style.display = 'block';
+    if (matched) {
+      matchDiv.innerHTML = '<span style="color:var(--ok)">✅ מוצר זוהה ברשימה</span>';
+      hiddenEl.value = matched.id;
+      if (addLinkId) document.getElementById(addLinkId).style.display = 'none';
+    } else if (baseProdId && Object.keys(detailsObj).length > 0) {
+      matchDiv.innerHTML = '<span style="color:var(--warn,#f59e0b)">⚠️ קומבינציה זו לא קיימת ברשימת המוצרים</span>';
+      hiddenEl.value = '';
+      if (addLinkId) {
+        const el = document.getElementById(addLinkId);
+        if (el) el.style.display = 'block';
+      }
+    } else {
+      matchDiv.style.display = 'none';
+      hiddenEl.value = '';
+    }
+  }
+}
+
+function onSupBaseProductChange() {
+  const baseProdId = document.getElementById('sup-product-base')?.value;
+  const existing = {}; // ללא פרטים קיימים — בחירה חדשה
+  _renderDetailFields('sup-details-fields', 'sup-product-match', 'sup-product', 'sup-add-product-link', baseProdId, existing);
+}
+
+function onSupProductChange(existingSupply) {
+  // נקרא בעת פתיחת חלון עם אספקה קיימת
+  const prodId = existingSupply?.product_id || document.getElementById('sup-product')?.value;
+  const prod = prodId ? getProduct(prodId) : null;
+  if (!prod) return;
+  // עדכן select בסיסי
+  const baseSelId = 'sup-product-base';
+  const baseSel = document.getElementById(baseSelId);
+  if (baseSel) {
+    // בחר את המוצר הבסיסי (לפי שם+קטגוריה)
+    const baseMatch = products.find(p => p.name===prod.name && p.category_id===prod.category_id && p.is_active!==false);
+    if (baseMatch) baseSel.value = baseMatch.id;
+  }
+  document.getElementById('sup-product').value = prodId;
+  _renderDetailFields('sup-details-fields', 'sup-product-match', 'sup-product', 'sup-add-product-link',
+    document.getElementById('sup-product-base')?.value, existingSupply?.details || prod.details || {});
 }
 function editSupply(id) { openSupplyModal(id); }
 
@@ -2046,10 +2195,13 @@ async function saveSupply() {
     const val = el.value.trim();
     if (val !== '') supDetails[key] = el.type === 'number' ? (parseFloat(val) || val) : val;
   });
+  // product_id: אם יש hidden (קומבינציה מזוהה) — השתמש בו, אחרת מהבסיסי (ללא פרטים)
+  const resolvedProdId = document.getElementById('sup-product').value ||
+    document.getElementById('sup-product-base').value || null;
   const data = {
     owner_id: orgOwnerId(),
     date: document.getElementById('sup-date').value,
-    product_id: document.getElementById('sup-product').value || null,
+    product_id: resolvedProdId,
     qty: parseFloat(document.getElementById('sup-qty').value) || 0,
     price: parseFloat(document.getElementById('sup-price').value) || 0,
     supplier_id: document.getElementById('sup-vendor').value || null,
@@ -2169,6 +2321,10 @@ function openCountModal(id) {
   document.getElementById('cnt-date').value = c?.date || today();
   document.getElementById('cnt-count').value = c?.count || '';
   document.getElementById('cnt-notes').value = c?.notes || '';
+  document.getElementById('cnt-details-fields').innerHTML = '';
+  document.getElementById('cnt-product-match').style.display = 'none';
+  document.getElementById('cnt-product').value = '';
+  document.getElementById('cnt-add-product-link').style.display = 'none';
   // אתחל פילטרי קטגוריה
   _buildModalCatFilter('cnt-filter-cat', 'cnt-filter-subcat');
   if (c?.product_id) {
@@ -2179,39 +2335,30 @@ function openCountModal(id) {
       if (cp?.subcategory_id) document.getElementById('cnt-filter-subcat').value = cp.subcategory_id;
     }
   }
-  _filterProductsForModal('cnt-product', 'cnt-filter-cat', 'cnt-filter-subcat', c?.product_id || '');
-  const prodSel = document.getElementById('cnt-product');
-  prodSel.onchange = () => onCntProductChange();
-  onCntProductChange(c);
+  // מלא תפריט שמות ייחודיים
+  _fillBaseProductSelect('cnt-product-base', 'cnt-filter-cat', 'cnt-filter-subcat', null, null, null);
+  if (c) onCntProductChange(c);
   document.getElementById('modal-count').classList.add('open');
 }
 
+function onCntBaseProductChange() {
+  const baseProdId = document.getElementById('cnt-product-base')?.value;
+  _renderDetailFields('cnt-details-fields', 'cnt-product-match', 'cnt-product', 'cnt-add-product-link', baseProdId, {});
+}
+
 function onCntProductChange(existingCount) {
-  const prodId = document.getElementById('cnt-product')?.value;
-  const container = document.getElementById('cnt-details-fields');
-  if (!container) return;
-  const prod = getProduct(prodId);
-  if (!prod) { container.innerHTML = ''; return; }
-  const detailTypes = getDetailTypes(prod.subcategory_id);
-  if (!detailTypes.length) { container.innerHTML = ''; return; }
-  // קרא פרטים קיימים — מהספירה (אם עריכה) או מהמוצר
-  const existing = existingCount?.details || prod.details || {};
-  const subcat = getSubcat(prod.subcategory_id);
-  container.innerHTML =
-    '<div class="details-section-title">📋 פרטים — ' + esc(subcat?.name||prod.name||'') + '</div>' +
-    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">' +
-    detailTypes.map(dt => {
-      const val = existing[dt.label] !== undefined ? existing[dt.label] : '';
-      if (dt.inputType === 'number') {
-        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><input type="number" data-detail="' + esc(dt.label) + '" value="' + esc(String(val)) + '" step="any"></div>';
-      } else if (dt.allowedValues && dt.allowedValues.length) {
-        const opts = dt.allowedValues.map(v => '<option value="' + esc(String(v)) + '"' + (String(v)===String(val)?' selected':'') + '>' + esc(String(v)) + '</option>').join('');
-        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><select data-detail="' + esc(dt.label) + '"><option value="">—</option>' + opts + '</select></div>';
-      } else {
-        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><input type="text" data-detail="' + esc(dt.label) + '" value="' + esc(String(val)) + '"></div>';
-      }
-    }).join('') +
-    '</div>';
+  const prodId = existingCount?.product_id || document.getElementById('cnt-product')?.value;
+  const prod = prodId ? getProduct(prodId) : null;
+  if (!prod) return;
+  const baseSelId = 'cnt-product-base';
+  const baseSel = document.getElementById(baseSelId);
+  if (baseSel) {
+    const baseMatch = products.find(p => p.name===prod.name && p.category_id===prod.category_id && p.is_active!==false);
+    if (baseMatch) baseSel.value = baseMatch.id;
+  }
+  document.getElementById('cnt-product').value = prodId;
+  _renderDetailFields('cnt-details-fields', 'cnt-product-match', 'cnt-product', 'cnt-add-product-link',
+    document.getElementById('cnt-product-base')?.value, existingCount?.details || prod.details || {});
 }
 function editCount(id) { openCountModal(id); }
 
@@ -2225,10 +2372,13 @@ async function saveCount() {
     const val = el.value.trim();
     if (val !== '') cntDetails[key] = el.type === 'number' ? (parseFloat(val) || val) : val;
   });
+  // product_id: אם יש hidden (קומבינציה מזוהה) — השתמש בו, אחרת מהבסיסי (ללא פרטים)
+  const resolvedCntProdId = document.getElementById('cnt-product').value ||
+    document.getElementById('cnt-product-base').value || null;
   const data = {
     owner_id: orgOwnerId(),
     date: document.getElementById('cnt-date').value,
-    product_id: document.getElementById('cnt-product').value || null,
+    product_id: resolvedCntProdId,
     count: parseFloat(document.getElementById('cnt-count').value) || 0,
     notes: document.getElementById('cnt-notes').value.trim() || null,
     ...(Object.keys(cntDetails).length ? { details: cntDetails } : {})
