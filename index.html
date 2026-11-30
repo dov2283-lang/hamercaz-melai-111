@@ -133,7 +133,8 @@ tr:hover td { background: var(--surface2); }
 .tbl-num { text-align: left; font-variant-numeric: tabular-nums; direction: ltr; }
 
 /* ── FBAR ── */
-.fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px;
+  position: sticky; top: 0; z-index: 20; background: var(--bg); padding: 10px 0 8px; }
 .fbar input, .fbar select {
   padding: 7px 11px; border: 1px solid var(--border); border-radius: var(--rs);
   background: var(--surface); color: var(--fg); font-size: .85rem; font-family: inherit;
@@ -364,6 +365,12 @@ tr:hover td { background: var(--surface2); }
       <div class="fbar">
         <div class="section-title" style="margin:0">אספקות</div>
         <div style="flex:1"></div>
+        <select id="sup-cat-filter" onchange="supCatFilterChanged();renderSupply()">
+          <option value="">כל הקטגוריות</option>
+        </select>
+        <select id="sup-subcat-filter" onchange="renderSupply()">
+          <option value="">כל תתי-הקטגוריות</option>
+        </select>
         <input id="sup-search" placeholder="חיפוש..." oninput="renderSupply()">
         <input type="date" id="sup-from" onchange="renderSupply()">
         <input type="date" id="sup-to" onchange="renderSupply()">
@@ -713,6 +720,16 @@ tr:hover td { background: var(--surface2); }
     <div id="import-step-3" style="display:none">
       <div style="font-weight:600;margin-bottom:4px;font-size:.9rem">✏️ בדיקה ועריכה לפני ייבוא</div>
       <div style="font-size:.8rem;color:var(--fg3);margin-bottom:10px">ניתן לערוך כל שורה, לסמן/לבטל שורות שלא לייבא, או למחוק שגויות</div>
+      <div id="import-new-products-panel" style="display:none;background:var(--accent-lt);border-radius:8px;padding:10px 14px;margin-bottom:10px;border:1px solid var(--accent)">
+        <div style="font-weight:600;font-size:.85rem;margin-bottom:6px">🆕 זוהו מוצרים חדשים שייווצרו אוטומטית</div>
+        <div style="font-size:.78rem;color:var(--fg3);margin-bottom:8px">בחר קטגוריה ותת-קטגוריה ברירת מחדל למוצרים חדשים (ניתן לערוך אח״כ)</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <label style="font-size:.8rem;font-weight:500">קטגוריה:</label>
+          <select id="import-new-cat" style="font-size:.8rem;padding:4px 8px;border-radius:6px;border:1px solid var(--border)" onchange="importNewCatChanged()"></select>
+          <label style="font-size:.8rem;font-weight:500">תת-קטגוריה:</label>
+          <select id="import-new-subcat" style="font-size:.8rem;padding:4px 8px;border-radius:6px;border:1px solid var(--border)"></select>
+        </div>
+      </div>
       <div style="overflow-x:auto;max-height:52vh;overflow-y:auto">
         <table class="tbl" style="font-size:.8rem" id="import-preview-table">
           <thead id="import-preview-head"></thead>
@@ -1227,7 +1244,7 @@ function showTab(name) {
   document.getElementById('tab-' + name)?.classList.add('active');
   if (name === 'dashboard') renderDashboard();
   else if (name === 'products') renderProducts();
-  else if (name === 'supply') renderSupply();
+  else if (name === 'supply') { supPopulateFilters(); renderSupply(); }
   else if (name === 'counts') renderCounts();
   else if (name === 'reports') renderReport();
   else if (name === 'categories') renderCategories();
@@ -1847,13 +1864,39 @@ async function saveQuickProduct() {
 // ══════════════════════════════════════════
 //  SUPPLY
 // ══════════════════════════════════════════
+function supPopulateFilters() {
+  const catSel = document.getElementById('sup-cat-filter');
+  const subcatSel = document.getElementById('sup-subcat-filter');
+  if (!catSel) return;
+  const curCat = catSel.value;
+  catSel.innerHTML = '<option value="">כל הקטגוריות</option>' +
+    categories.map(c=>`<option value="${c.id}" ${c.id===curCat?'selected':''}>${esc(c.name)}</option>`).join('');
+  supCatFilterChanged();
+}
+function supCatFilterChanged() {
+  const catSel = document.getElementById('sup-cat-filter');
+  const subcatSel = document.getElementById('sup-subcat-filter');
+  if (!subcatSel) return;
+  const catId = catSel?.value||'';
+  const curSub = subcatSel.value;
+  const subs = catId ? subcategories.filter(s=>s.category_id===catId) : subcategories;
+  subcatSel.innerHTML = '<option value="">כל תתי-הקטגוריות</option>' +
+    subs.map(s=>`<option value="${s.id}" ${s.id===curSub?'selected':''}>${esc(s.name)}</option>`).join('');
+}
 function renderSupply() {
   const q = (document.getElementById('sup-search')?.value||'').toLowerCase();
   const from = document.getElementById('sup-from')?.value||'';
   const to = document.getElementById('sup-to')?.value||'';
+  const filterCat = document.getElementById('sup-cat-filter')?.value||'';
+  const filterSubcat = document.getElementById('sup-subcat-filter')?.value||'';
   let list = supply.filter(s => {
     if (from && s.date < from) return false;
     if (to && s.date > to) return false;
+    if (filterCat || filterSubcat) {
+      const p = getProduct(s.product_id);
+      if (filterCat && p?.category_id !== filterCat) return false;
+      if (filterSubcat && p?.subcategory_id !== filterSubcat) return false;
+    }
     if (q) {
       const p = getProduct(s.product_id);
       const v = getVendor(s.supplier_id);
@@ -3767,6 +3810,8 @@ let _importHeaders = [];    // רק עמודות לא-ריקות
 let _importMapping = {};    // colName → { role, detailKey? }  role: 'date'|'product'|'qty'|'price'|'supplier'|'notes'|'count'|'detail'|'ignore'
 let _importPreviewRows = [];
 let _importDetailCols = []; // עמודות שזוהו כ-detail
+let _importNewProductCatId = '';
+let _importNewProductSubcatId = '';
 
 // ══ פתיחת מודל ══
 function openImportModal(mode) {
@@ -3880,6 +3925,8 @@ function importAutoDetect() {
     price:    ['מחיר','price','עלות','cost','תמחור'],
     supplier: ['ספק','supplier','vendor','יצרן','מוריד'],
     notes:    ['הערות','notes','comment','remarks','备注'],
+    category: ['קטגוריה','category','סוג','מחלקה','cat'],
+    subcategory: ['תת-קטגוריה','תת קטגוריה','subcategory','sub-category','סוג משנה','subcat'],
   };
 
   // ניתוח תוכן עמודה — החזר ציון לתפקיד
@@ -3933,8 +3980,8 @@ function importAutoDetect() {
   // שלב ב: מיפוי — כל תפקיד מוקצה לעמודה עם הציון הגבוה ביותר
   // סדר עדיפויות: date > product > qty/count > price > supplier > notes
   const priorityRoles = mode==='supply'
-    ? ['date','product','qty','price','supplier','notes']
-    : ['date','product','count','notes'];
+    ? ['date','product','qty','price','supplier','notes','category','subcategory']
+    : ['date','product','count','notes','category','subcategory'];
 
   for (const role of priorityRoles) {
     let best = null, bestScore = 0;
@@ -3981,11 +4028,12 @@ function importBuildMappingUI() {
   const roleOptions = (mode==='supply'
     ? ['date','product','qty','price','supplier','notes']
     : ['date','product','count','notes']
-  ).concat(['detail','ignore']);
+  ).concat(['category','subcategory','detail','ignore']);
 
   const roleLabels = {
     date:'📅 תאריך', product:'📦 מוצר', qty:'🔢 כמות', price:'💰 מחיר',
     supplier:'🏭 ספק', notes:'📝 הערות', count:'🔢 כמות ספירה',
+    category:'🗂️ קטגוריה', subcategory:'📁 תת-קטגוריה',
     detail:'🏷️ פרט מוצר', ignore:'✖ התעלם'
   };
 
@@ -3993,11 +4041,13 @@ function importBuildMappingUI() {
   const roleBg = {
     date:'#eef9ff', product:'#f0fff4', qty:'#f5f0ff', count:'#f5f0ff',
     price:'#fffbf0', supplier:'#f0f4ff', notes:'#fafafa',
+    category:'#f0f4ff', subcategory:'#f0f4ff',
     detail:'#fff8e6', ignore:'#f5f5f5'
   };
   const roleBgDark = {
     date:'#0d2233', product:'#0d2318', qty:'#1a1240', count:'#1a1240',
     price:'#2d2000', supplier:'#121a40', notes:'#1a1a1a',
+    category:'#121a40', subcategory:'#121a40',
     detail:'#2d2000', ignore:'#1a1a1a'
   };
 
@@ -4072,7 +4122,8 @@ function _importColorCard(safeId, role) {
   const colors = {
     date:'var(--accent-lt)', product:'var(--ok-lt)', qty:'#f3f0ff',
     count:'#f3f0ff', price:'var(--warn-lt)', supplier:'#f0f4ff',
-    notes:'var(--surface2)', detail:'var(--warn-lt)', ignore:'var(--surface2)'
+    notes:'var(--surface2)', category:'var(--accent-lt)', subcategory:'var(--accent-lt)',
+    detail:'var(--warn-lt)', ignore:'var(--surface2)'
   };
   card.style.borderColor = role === 'ignore' ? 'var(--border)' :
     role === 'date' ? 'var(--accent)' :
@@ -4151,17 +4202,50 @@ function importApplyMapping() {
         case 'notes':
           row.notes = rawVal||null;
           break;
+        case 'category':
+          row._import_category_raw = rawVal;
+          break;
+        case 'subcategory':
+          row._import_subcategory_raw = rawVal;
+          break;
         case 'detail':
           if (rawVal) row._details[info.detailKey||col] = rawVal;
           break;
       }
     });
 
+    return row;
+  }).filter(r => r.date || r._product_raw);
+
+  // שלב שני: התאמת מוצרים מדויקת (שם + כל הפרטים)
+  _importPreviewRows.forEach(row => {
+    if (!row._product_raw) return;
+    const exactMatch = importFindProductExact(row._product_raw, row._details);
+    if (exactMatch) {
+      row._product_id = exactMatch.id;
+      row._new_product = false;
+    } else {
+      const fuzzyMatch = importFindProduct(row._product_raw);
+      if (fuzzyMatch) {
+        const pd = fuzzyMatch.details || {};
+        const hasDetailDiff = Object.entries(row._details||{}).some(([k,v]) =>
+          v && String(pd[k]||'').toLowerCase().trim() !== String(v).toLowerCase().trim());
+        if (hasDetailDiff) {
+          row._product_id = null;
+          row._new_product = true;
+        } else {
+          row._product_id = fuzzyMatch.id;
+          row._new_product = false;
+        }
+      } else {
+        row._product_id = null;
+        row._new_product = true;
+      }
+    }
     // ולידציה
     if (!row.date) row._errors.push('תאריך חסר או לא תקין');
-    if (!row._product_id) row._errors.push('מוצר לא זוהה: '+(row._product_raw||''));
-    return row;
-  }).filter(r => r.date || r._product_raw); // הסר שורות ריקות לחלוטין
+    if (!row._product_id && !row._new_product) row._errors.push('מוצר לא זוהה: '+(row._product_raw||''));
+  });
 
   importBuildPreviewTable();
   importGoStep(3);
@@ -4185,6 +4269,22 @@ function importFindProduct(name) {
   return products.find(p=>p.name?.toLowerCase()===n) ||
          products.find(p=>p.name?.toLowerCase().includes(n)) ||
          products.find(p=>n.includes(p.name?.toLowerCase()?.slice(0,4)||'XXXXXXX'));
+}
+
+function importFindProductExact(name, details) {
+  if (!name) return null;
+  const n = name.toLowerCase().trim();
+  if (!n) return null;
+  const nameMatches = products.filter(p => p.name?.toLowerCase().trim() === n);
+  if (!nameMatches.length) return null;
+  if (!details || !Object.keys(details).length) return nameMatches[0];
+  return nameMatches.find(p => {
+    const pd = p.details || {};
+    return Object.entries(details).every(([k, v]) => {
+      if (!v && v !== 0) return true;
+      return String(pd[k]||'').toLowerCase().trim() === String(v).toLowerCase().trim();
+    });
+  }) || null;
 }
 
 // ══ טבלת תצוגה מקדימה ══
@@ -4223,7 +4323,8 @@ function importRenderPreviewRows() {
       `<td style="color:var(--fg3);font-size:.73rem">${ri+1}</td>` +
       `<td><input type="date" value="${esc(row.date||'')}" style="font-size:.77rem;width:110px" onchange="importUpdateCell(${ri},'date',this.value)"></td>` +
       `<td><select style="font-size:.77rem;min-width:110px" onchange="importUpdateCell(${ri},'_product_id',this.value)">${prodOpts}</select>` +
-        (row._product_raw&&!row._product_id ? `<div style="font-size:.7rem;color:var(--warn)">⚠️ "${esc(row._product_raw)}"</div>` : '') + '</td>';
+        (row._new_product ? `<div style="font-size:.7rem;color:var(--accent);font-weight:600">🆕 חדש: "${esc(row._product_raw)}"</div>` :
+         row._product_raw&&!row._product_id ? `<div style="font-size:.7rem;color:var(--warn)">⚠️ "${esc(row._product_raw)}"</div>` : '') + '</td>';
 
     if (mode==='supply') {
       cells +=
@@ -4265,7 +4366,7 @@ function importRevalidateRow(ri) {
   const row = _importPreviewRows[ri];
   row._errors = [];
   if (!row.date) row._errors.push('תאריך חסר');
-  if (!row._product_id) row._errors.push('מוצר לא זוהה');
+  if (!row._product_id && !row._new_product) row._errors.push('מוצר לא זוהה');
   if (_importMode==='counts' && !row.count) row._errors.push('כמות חסרה');
   const tr = document.getElementById('import-row-'+ri);
   if (tr) {
@@ -4285,23 +4386,129 @@ function importToggleAll(checked) {
 function importUpdateSummary() {
   const sel = _importPreviewRows.filter(r=>r._include).length;
   const err = _importPreviewRows.filter(r=>r._include&&r._errors.length).length;
+  const newProd = _importPreviewRows.filter(r=>r._include&&r._new_product&&!r._errors.length).length;
   const ok = sel - err;
   document.getElementById('import-summary-bar').innerHTML =
     `${sel} שורות מסומנות · <span style="color:var(--ok)">✓ ${ok} תקינות</span>` +
+    (newProd ? ` · <span style="color:var(--accent);font-weight:600">🆕 ${newProd} מוצרים חדשים ייווצרו</span>` : '') +
     (err ? ` · <span style="color:var(--err)">⚠️ ${err} עם שגיאות (לא יובאו)</span>` : '');
+  // הצג/הסתר פאנל מוצרים חדשים
+  const panel = document.getElementById('import-new-products-panel');
+  if (panel) {
+    panel.style.display = newProd ? '' : 'none';
+    if (newProd) importPopulateNewProductCats();
+  }
+}
+
+function importPopulateNewProductCats() {
+  const catSel = document.getElementById('import-new-cat');
+  const subcatSel = document.getElementById('import-new-subcat');
+  if (!catSel || !subcatSel) return;
+  const curCat = _importNewProductCatId || catSel.value;
+  catSel.innerHTML = '<option value="">— בחר קטגוריה —</option>' +
+    categories.map(c=>`<option value="${c.id}" ${c.id===curCat?'selected':''}>${esc(c.name)}</option>`).join('');
+  if (curCat && !_importNewProductCatId) _importNewProductCatId = curCat;
+  importNewCatChanged();
+}
+function importNewCatChanged() {
+  const catSel = document.getElementById('import-new-cat');
+  const subcatSel = document.getElementById('import-new-subcat');
+  if (!catSel || !subcatSel) return;
+  _importNewProductCatId = catSel.value;
+  const subs = subcategories.filter(s=>s.category_id===_importNewProductCatId);
+  const curSub = _importNewProductSubcatId || subcatSel.value;
+  subcatSel.innerHTML = '<option value="">— בחר תת-קטגוריה —</option>' +
+    subs.map(s=>`<option value="${s.id}" ${s.id===curSub?'selected':''}>${esc(s.name)}</option>`).join('');
+  _importNewProductSubcatId = subcatSel.value;
+  subcatSel.onchange = () => { _importNewProductSubcatId = subcatSel.value; };
 }
 
 // ══ ייבוא בפועל ══
 async function importConfirm() {
   const rows = _importPreviewRows.filter(r=>r._include&&!r._errors.length);
   if (!rows.length) { alert('אין שורות תקינות לייבוא'); return; }
+
+  // בדיקה: אם יש מוצרים חדשים, חובה לבחור קטגוריה ותת-קטגוריה
+  const newProdRows = rows.filter(r=>r._new_product);
+  const defaultCat = _importNewProductCatId;
+  const defaultSubcat = _importNewProductSubcatId;
+  if (newProdRows.length && (!defaultCat || !defaultSubcat)) {
+    alert('נא לבחור קטגוריה ותת-קטגוריה ברירת מחדל למוצרים חדשים');
+    return;
+  }
+
   const btn = document.getElementById('import-confirm-btn');
   const prog = document.getElementById('import-progress');
   btn.disabled=true; prog.style.display='';
-  let success=0, failed=0;
-  for (let i=0; i<rows.length; i++) {
-    prog.textContent = `מייבא ${i+1} מתוך ${rows.length}...`;
-    const row = rows[i];
+  let success=0, failed=0, newProducts=0;
+
+  // שלב 1: יצירת מוצרים חדשים
+  if (newProdRows.length) {
+    const created = new Map();
+    for (let i=0; i<newProdRows.length; i++) {
+      const row = newProdRows[i];
+      if (row._product_id) continue;
+      const pName = row._product_raw?.trim();
+      if (!pName) continue;
+      const details = Object.keys(row._details||{}).length ? row._details : null;
+      const dedupKey = pName.toLowerCase() + '||' + JSON.stringify(details||{});
+      if (created.has(dedupKey)) {
+        row._product_id = created.get(dedupKey);
+        continue;
+      }
+      prog.textContent = `יוצר מוצר חדש: ${pName} (${i+1}/${newProdRows.length})...`;
+      try {
+        // בדוק אם מוצר זהה קיים (מוצר + פרטים) כדי למנוע כפילויות
+        const existCheck = importFindProductExact(pName, row._details);
+        if (existCheck) {
+          row._product_id = existCheck.id;
+          created.set(dedupKey, existCheck.id);
+          continue;
+        }
+        // בדוק קטגוריה מהעמודה אם קיימת
+        let catId = defaultCat, subcatId = defaultSubcat;
+        if (row._import_category_raw) {
+          const catMatch = categories.find(c=>c.name?.toLowerCase().trim()===row._import_category_raw.toLowerCase().trim());
+          if (catMatch) {
+            catId = catMatch.id;
+            if (row._import_subcategory_raw) {
+              const subMatch = subcategories.find(s=>s.category_id===catId && s.name?.toLowerCase().trim()===row._import_subcategory_raw.toLowerCase().trim());
+              if (subMatch) subcatId = subMatch.id;
+              else subcatId = subcategories.find(s=>s.category_id===catId)?.id || defaultSubcat;
+            } else {
+              subcatId = subcategories.find(s=>s.category_id===catId)?.id || defaultSubcat;
+            }
+          }
+        }
+        const prodData = {
+          name: pName, owner_id: orgOwnerId(),
+          category_id: catId, subcategory_id: subcatId,
+          details: details, is_active: true, price: 0
+        };
+        const res = await sb('products', {method:'POST', body:prodData});
+        const newProd = res[0];
+        products.push(newProd);
+        row._product_id = newProd.id;
+        created.set(dedupKey, newProd.id);
+        newProducts++;
+      } catch(e) {
+        row._errors.push('שגיאה ביצירת מוצר: '+e.message);
+      }
+    }
+    // עדכן גם שורות אחרות עם אותו מוצר חדש
+    rows.forEach(r => {
+      if (r._new_product && !r._product_id && r._product_raw) {
+        const dk = r._product_raw.trim().toLowerCase() + '||' + JSON.stringify(r._details||{});
+        if (created.has(dk)) r._product_id = created.get(dk);
+      }
+    });
+  }
+
+  // שלב 2: ייבוא שורות אספקה/ספירה
+  const validRows = rows.filter(r=>r._product_id && !r._errors.length);
+  for (let i=0; i<validRows.length; i++) {
+    prog.textContent = `מייבא ${i+1} מתוך ${validRows.length}...`;
+    const row = validRows[i];
     try {
       const details = Object.keys(row._details||{}).length ? row._details : undefined;
       if (_importMode==='supply') {
@@ -4322,9 +4529,10 @@ async function importConfirm() {
     } catch(e) { failed++; }
   }
   btn.disabled=false; prog.style.display='none';
-  renderDashboard();
+  renderDashboard(); renderProducts();
   if (_importMode==='supply') renderSupply(); else renderCounts();
-  document.getElementById('import-done-msg').textContent = `✅ יובאו ${success} שורות בהצלחה`;
+  const newMsg = newProducts ? ` · ${newProducts} מוצרים חדשים נוצרו` : '';
+  document.getElementById('import-done-msg').textContent = `✅ יובאו ${success} שורות בהצלחה${newMsg}`;
   document.getElementById('import-done-sub').textContent = failed ? `${failed} שורות נכשלו` : 'כל הנתונים נשמרו';
   importGoStep(4);
 }
