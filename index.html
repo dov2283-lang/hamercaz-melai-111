@@ -142,6 +142,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
   background: var(--surface); color: var(--fg); font-size: .85rem; font-family: inherit;
 }
 .fbar input:focus, .fbar select:focus { outline: none; border-color: var(--accent); }
+.bulk-bar { position:sticky; top:52px; z-index:19; }
 .fbar-toggle { display:none; background:var(--surface); border:1px solid var(--border); border-radius:var(--rs); padding:5px 10px; font-size:.8rem; cursor:pointer; font-family:inherit; color:var(--fg2); }
 @media (max-width:640px) {
   .fbar { flex-wrap:wrap; }
@@ -379,7 +380,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <button class="btn-sm btn-primary" onclick="openProductModal()">+ מוצר חדש</button>
       </div>
       <!-- סרגל פעולות אצווה -->
-      <div id="prod-bulk-bar" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:8px 14px;margin-bottom:8px;display:none;align-items:center;gap:10px;flex-wrap:wrap">
+      <div id="prod-bulk-bar" class="bulk-bar" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:8px 14px;margin-bottom:8px;align-items:center;gap:10px;flex-wrap:wrap">
         <span id="prod-bulk-count" style="font-size:.85rem;font-weight:600;color:var(--fg)"></span>
         <button class="btn-sm" onclick="prodBulkToggleActive(true)">✅ סמן כפעיל</button>
         <button class="btn-sm" onclick="prodBulkToggleActive(false)">🚫 סמן כלא פעיל</button>
@@ -414,7 +415,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <button class="btn-sm btn-primary" onclick="openSupplyModal()">+ אספקה חדשה</button>
       </div>
       <!-- toolbar בחירה מרובה אספקות -->
-      <div id="sup-bulk-bar" style="display:none;background:var(--accent-lt);border:1px solid var(--accent);border-radius:var(--rs);padding:8px 14px;margin-bottom:8px;display:none;align-items:center;gap:10px;flex-wrap:wrap">
+      <div id="sup-bulk-bar" class="bulk-bar" style="display:none;background:var(--accent-lt);border:1px solid var(--accent);border-radius:var(--rs);padding:8px 14px;margin-bottom:8px;align-items:center;gap:10px;flex-wrap:wrap">
         <span id="sup-bulk-count" style="font-size:.84rem;font-weight:700;color:var(--accent)"></span>
         <button class="btn-sm" onclick="supBulkUpdateDate()">📅 עדכן תאריך</button>
         <button class="btn-sm" onclick="supBulkUpdateQty()">🔢 עדכן כמות</button>
@@ -444,7 +445,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <button class="btn-sm btn-primary" onclick="openCountModal()">+ ספירה חדשה</button>
       </div>
       <!-- toolbar בחירה מרובה ספירות -->
-      <div id="cnt-bulk-bar" style="display:none;background:var(--accent-lt);border:1px solid var(--accent);border-radius:var(--rs);padding:8px 14px;margin-bottom:8px;align-items:center;gap:10px;flex-wrap:wrap">
+      <div id="cnt-bulk-bar" class="bulk-bar" style="display:none;background:var(--accent-lt);border:1px solid var(--accent);border-radius:var(--rs);padding:8px 14px;margin-bottom:8px;align-items:center;gap:10px;flex-wrap:wrap">
         <span id="cnt-bulk-count" style="font-size:.84rem;font-weight:700;color:var(--accent)"></span>
         <button class="btn-sm" onclick="cntBulkUpdateDate()">📅 עדכן תאריך</button>
         <button class="btn-sm" onclick="cntBulkUpdateQty()">🔢 עדכן כמות</button>
@@ -4063,6 +4064,7 @@ function importAutoDetect() {
     notes:    ['הערות','notes','comment','remarks','备注'],
     category: ['קטגוריה','category','סוג','מחלקה','cat'],
     subcategory: ['תת-קטגוריה','תת קטגוריה','subcategory','sub-category','סוג משנה','subcat'],
+    size: ['מידה','size','מידות','sizes'],
   };
 
   // ניתוח תוכן עמודה — החזר ציון לתפקיד
@@ -4116,8 +4118,8 @@ function importAutoDetect() {
   // שלב ב: מיפוי — כל תפקיד מוקצה לעמודה עם הציון הגבוה ביותר
   // סדר עדיפויות: date > product > qty/count > price > supplier > notes
   const priorityRoles = mode==='supply'
-    ? ['date','product','qty','price','supplier','notes','category','subcategory']
-    : ['date','product','count','notes','category','subcategory'];
+    ? ['date','product','qty','price','supplier','notes','category','subcategory','size']
+    : ['date','product','count','notes','category','subcategory','size'];
 
   for (const role of priorityRoles) {
     let best = null, bestScore = 0;
@@ -4164,13 +4166,13 @@ function importBuildMappingUI() {
   const roleOptions = (mode==='supply'
     ? ['date','product','qty','price','supplier','notes']
     : ['date','product','count','notes']
-  ).concat(['category','subcategory','detail','ignore']);
+  ).concat(['category','subcategory','size','detail','ignore']);
 
   const roleLabels = {
     date:'📅 תאריך', product:'📦 מוצר', qty:'🔢 כמות', price:'💰 מחיר',
     supplier:'🏭 ספק', notes:'📝 הערות', count:'🔢 כמות ספירה',
     category:'🗂️ קטגוריה', subcategory:'📁 תת-קטגוריה',
-    detail:'🏷️ פרט מוצר', ignore:'✖ התעלם'
+    size:'📏 מידה', detail:'🏷️ פרט מוצר', ignore:'✖ התעלם'
   };
 
   // צבע רקע לכל תפקיד
@@ -4178,13 +4180,13 @@ function importBuildMappingUI() {
     date:'#eef9ff', product:'#f0fff4', qty:'#f5f0ff', count:'#f5f0ff',
     price:'#fffbf0', supplier:'#f0f4ff', notes:'#fafafa',
     category:'#f0f4ff', subcategory:'#f0f4ff',
-    detail:'#fff8e6', ignore:'#f5f5f5'
+    size:'#f0f8ff', detail:'#fff8e6', ignore:'#f5f5f5'
   };
   const roleBgDark = {
     date:'#0d2233', product:'#0d2318', qty:'#1a1240', count:'#1a1240',
     price:'#2d2000', supplier:'#121a40', notes:'#1a1a1a',
     category:'#121a40', subcategory:'#121a40',
-    detail:'#2d2000', ignore:'#1a1a1a'
+    size:'#0d2244', detail:'#2d2000', ignore:'#1a1a1a'
   };
 
   // קבץ לפי סוג: זוהה / פרט מוצר / התעלם
@@ -4259,7 +4261,7 @@ function _importColorCard(safeId, role) {
     date:'var(--accent-lt)', product:'var(--ok-lt)', qty:'#f3f0ff',
     count:'#f3f0ff', price:'var(--warn-lt)', supplier:'#f0f4ff',
     notes:'var(--surface2)', category:'var(--accent-lt)', subcategory:'var(--accent-lt)',
-    detail:'var(--warn-lt)', ignore:'var(--surface2)'
+    size:'#e8f4fd', detail:'var(--warn-lt)', ignore:'var(--surface2)'
   };
   card.style.borderColor = role === 'ignore' ? 'var(--border)' :
     role === 'date' ? 'var(--accent)' :
@@ -4343,6 +4345,9 @@ function importApplyMapping() {
           break;
         case 'subcategory':
           row._import_subcategory_raw = rawVal;
+          break;
+        case 'size':
+          if (rawVal) row._details['מידה'] = rawVal;
           break;
         case 'detail':
           if (rawVal) row._details[info.detailKey||col] = rawVal;
@@ -4428,9 +4433,11 @@ function importBuildPreviewTable() {
   const mode = _importMode;
   const detailCols = _importDetailCols;
 
+  const hasSize = Object.values(_importMapping).some(m=>m.role==='size');
   // כותרות
   let ths = '<th style="width:28px"><input type="checkbox" checked onchange="importToggleAll(this.checked)"></th>' +
     '<th>#</th><th>תאריך *</th><th>מוצר *</th><th style="font-size:.75rem">קטגוריה</th>';
+  if (hasSize) ths += '<th>📏 מידה</th>';
   if (mode==='supply') ths += '<th>כמות</th><th>מחיר</th><th>ספק</th>';
   else                  ths += '<th>כמות ספירה *</th>';
   ths += '<th>הערות</th>';
@@ -4445,6 +4452,7 @@ function importBuildPreviewTable() {
 function importRenderPreviewRows() {
   const mode = _importMode;
   const detailCols = _importDetailCols;
+  const hasSize = Object.values(_importMapping).some(m=>m.role==='size');
   const tbody = document.getElementById('import-preview-body');
 
   tbody.innerHTML = _importPreviewRows.map((row, ri) => {
@@ -4487,6 +4495,11 @@ function importRenderPreviewRows() {
       const catName = p ? (getCat(p.category_id)?.name||'') : '';
       const subName = p ? (getSubcat(p.subcategory_id)?.name||'') : '';
       cells += `<td style="font-size:.73rem;color:var(--fg3)">${esc(catName)}${subName ? '<br><span style="font-size:.68rem">'+esc(subName)+'</span>' : ''}</td>`;
+    }
+
+    if (hasSize) {
+      const sizeVal = row._details?.['מידה']||'';
+      cells += `<td><input type="text" value="${esc(String(sizeVal))}" style="font-size:.77rem;width:60px" onchange="importUpdateDetail(${ri},'מידה',this.value)"></td>`;
     }
 
     if (mode==='supply') {
