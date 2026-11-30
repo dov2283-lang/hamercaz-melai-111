@@ -91,7 +91,7 @@ body {
 .top-bar {
   display: flex; align-items: center; gap: 10px;
   padding: 0 max(16px, env(safe-area-inset-left,0px)) 0 max(16px, env(safe-area-inset-right,0px));
-  height: 52px; background: var(--surface); border-bottom: 1px solid var(--border);
+  height: 52px; background: linear-gradient(135deg, var(--surface) 60%, var(--accent-lt) 100%); border-bottom: 1px solid var(--border);
   position: sticky; top: env(safe-area-inset-top,0px); z-index: 10;
   flex-shrink: 0;
 }
@@ -118,10 +118,11 @@ body::before {
 
 .main-content { flex: 1; overflow-y: auto; padding: 20px max(16px, env(safe-area-inset-right,0px)) 40px max(16px, env(safe-area-inset-left,0px)); }
 .panel { display: none; }
-.panel.active { display: block; }
+.panel.active { display: block; animation: panelFadeIn .25s ease-out; }
+@keyframes panelFadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
 
 /* ── CARDS / TABLES ── */
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; margin-bottom: 16px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
 .card-hd { padding: 14px 16px; border-bottom: 1px solid var(--border); font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .card-body { padding: 16px; }
 .tbl-wrap { overflow-x: auto; }
@@ -129,7 +130,7 @@ table { width: 100%; border-collapse: collapse; min-width: 500px; }
 th { padding: 9px 12px; text-align: right; font-size: .77rem; font-weight: 700; color: var(--fg3); background: var(--surface2); border-bottom: 1px solid var(--border); white-space: nowrap; }
 td { padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: .86rem; vertical-align: middle; }
 tr:last-child td { border-bottom: none; }
-tr:hover td { background: var(--surface2); }
+tr:hover td { background: var(--surface2); transition: background .15s; }
 .tbl-num { text-align: left; font-variant-numeric: tabular-nums; direction: ltr; }
 
 /* ── FBAR ── */
@@ -141,6 +142,23 @@ tr:hover td { background: var(--surface2); }
   background: var(--surface); color: var(--fg); font-size: .85rem; font-family: inherit;
 }
 .fbar input:focus, .fbar select:focus { outline: none; border-color: var(--accent); }
+.fbar-toggle { display:none; background:var(--surface); border:1px solid var(--border); border-radius:var(--rs); padding:5px 10px; font-size:.8rem; cursor:pointer; font-family:inherit; color:var(--fg2); }
+@media (max-width:640px) {
+  .fbar { flex-wrap:wrap; }
+  .fbar-toggle { display:inline-flex; align-items:center; gap:4px; }
+  .fbar.collapsed > *:not(.section-title):not(.fbar-toggle):not([style*="flex:1"]) { display:none !important; }
+  .fbar.collapsed > div[style*="flex:1"] { display:none !important; }
+}
+/* ── IMPORT STEPPER ── */
+.import-stepper { display:flex; justify-content:center; gap:0; margin-bottom:18px; padding:0 10px; }
+.import-stepper .step { display:flex; align-items:center; gap:6px; font-size:.78rem; color:var(--fg3); font-weight:600; position:relative; padding:8px 14px; }
+.import-stepper .step .step-num { width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:.72rem; font-weight:700; border:2px solid var(--border); background:var(--surface); color:var(--fg3); transition:all .3s; }
+.import-stepper .step.active .step-num { background:var(--accent); color:#fff; border-color:var(--accent); }
+.import-stepper .step.done .step-num { background:var(--ok); color:#fff; border-color:var(--ok); }
+.import-stepper .step.active { color:var(--accent); }
+.import-stepper .step.done { color:var(--ok); }
+.import-stepper .step-line { width:30px; height:2px; background:var(--border); }
+.import-stepper .step-line.done { background:var(--ok); }
 .section-title { font-size: 1rem; font-weight: 800; margin-bottom: 14px; }
 
 /* ── BADGES ── */
@@ -149,7 +167,8 @@ tr:hover td { background: var(--surface2); }
 
 /* ── TILES ── */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px,1fr)); gap: 12px; margin-bottom: 20px; }
-.tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 14px 16px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 14px 16px; box-shadow: 0 1px 4px rgba(0,0,0,.05); transition: box-shadow .2s, transform .2s; }
+.tile:hover { box-shadow: 0 4px 12px rgba(0,0,0,.1); transform: translateY(-1px); }
 .tile-label { font-size: .76rem; color: var(--fg3); font-weight: 600; margin-bottom: 4px; }
 .tile-val { font-size: 1.5rem; font-weight: 800; color: var(--fg); font-variant-numeric: tabular-nums; }
 .tile-sub { font-size: .72rem; color: var(--fg3); margin-top: 2px; }
@@ -333,8 +352,9 @@ tr:hover td { background: var(--surface2); }
 
     <!-- PRODUCTS -->
     <div id="tab-products" class="panel">
-      <div class="fbar">
+      <div class="fbar" id="fbar-products">
         <div class="section-title" style="margin:0">מוצרים</div>
+        <button class="fbar-toggle" onclick="this.parentElement.classList.toggle('collapsed')">🔍 פילטרים</button>
         <div class="hdr-spacer" style="flex:1"></div>
         <input id="prod-search" placeholder="חיפוש..." oninput="renderProducts()">
         <select id="prod-cat-filter" onchange="renderProducts()"><option value="">כל הקטגוריות</option></select>
@@ -363,8 +383,9 @@ tr:hover td { background: var(--surface2); }
 
     <!-- SUPPLY -->
     <div id="tab-supply" class="panel">
-      <div class="fbar">
+      <div class="fbar" id="fbar-supply">
         <div class="section-title" style="margin:0">אספקות</div>
+        <button class="fbar-toggle" onclick="this.parentElement.classList.toggle('collapsed')">🔍 פילטרים</button>
         <div style="flex:1"></div>
         <select id="sup-cat-filter" onchange="supCatFilterChanged();renderSupply()">
           <option value="">כל הקטגוריות</option>
@@ -375,7 +396,8 @@ tr:hover td { background: var(--surface2); }
         <input id="sup-search" placeholder="חיפוש..." oninput="renderSupply()">
         <input type="date" id="sup-from" onchange="renderSupply()">
         <input type="date" id="sup-to" onchange="renderSupply()">
-        <button class="btn-sm" onclick="openImportModal('supply')" title="ייבוא מאקסל">📥 ייבוא</button>
+        <button class="btn-sm" onclick="exportTableExcel('supply')" title="ייצוא לאקסל">📥 ייצוא</button>
+        <button class="btn-sm" onclick="openImportModal('supply')" title="ייבוא מאקסל">📤 ייבוא</button>
         <button class="btn-sm btn-primary" onclick="openSupplyModal()">+ אספקה חדשה</button>
       </div>
       <!-- toolbar בחירה מרובה אספקות -->
@@ -399,11 +421,13 @@ tr:hover td { background: var(--surface2); }
 
     <!-- COUNTS -->
     <div id="tab-counts" class="panel">
-      <div class="fbar">
+      <div class="fbar" id="fbar-counts">
         <div class="section-title" style="margin:0">ספירות מלאי</div>
+        <button class="fbar-toggle" onclick="this.parentElement.classList.toggle('collapsed')">🔍 פילטרים</button>
         <div style="flex:1"></div>
         <select id="cnt-date-filter" onchange="renderCounts()"><option value="">כל התאריכים</option></select>
-        <button class="btn-sm" onclick="openImportModal('counts')" title="ייבוא מאקסל">📥 ייבוא</button>
+        <button class="btn-sm" onclick="exportTableExcel('counts')" title="ייצוא לאקסל">📥 ייצוא</button>
+        <button class="btn-sm" onclick="openImportModal('counts')" title="ייבוא מאקסל">📤 ייבוא</button>
         <button class="btn-sm btn-primary" onclick="openCountModal()">+ ספירה חדשה</button>
       </div>
       <!-- toolbar בחירה מרובה ספירות -->
@@ -681,6 +705,15 @@ tr:hover td { background: var(--surface2); }
 <div class="modal-backdrop" id="modal-import">
   <div class="modal" style="max-width:860px;width:95vw">
     <div class="modal-title" id="import-modal-title">📥 ייבוא מאקסל</div>
+    <div class="import-stepper" id="import-stepper">
+      <div class="step active" data-step="1"><span class="step-num">1</span> העלאה</div>
+      <div class="step-line"></div>
+      <div class="step" data-step="2"><span class="step-num">2</span> מיפוי</div>
+      <div class="step-line"></div>
+      <div class="step" data-step="3"><span class="step-num">3</span> בדיקה</div>
+      <div class="step-line"></div>
+      <div class="step" data-step="4"><span class="step-num">4</span> סיום</div>
+    </div>
 
     <!-- שלב 1: הסברה + העלאת קובץ -->
     <div id="import-step-1">
@@ -722,8 +755,8 @@ tr:hover td { background: var(--surface2); }
       <div style="font-weight:600;margin-bottom:4px;font-size:.9rem">✏️ בדיקה ועריכה לפני ייבוא</div>
       <div style="font-size:.8rem;color:var(--fg3);margin-bottom:10px">ניתן לערוך כל שורה, לסמן/לבטל שורות שלא לייבא, או למחוק שגויות</div>
       <div id="import-new-products-panel" style="display:none;background:var(--accent-lt);border-radius:8px;padding:10px 14px;margin-bottom:10px;border:1px solid var(--accent)">
-        <div style="font-weight:600;font-size:.85rem;margin-bottom:6px">🆕 זוהו מוצרים חדשים שייווצרו אוטומטית</div>
-        <div style="font-size:.78rem;color:var(--fg3);margin-bottom:8px">בחר קטגוריה ותת-קטגוריה ברירת מחדל למוצרים חדשים (ניתן לערוך אח״כ)</div>
+        <div style="font-weight:600;font-size:.85rem;margin-bottom:6px">🆕 זוהו <span id="import-new-count">0</span> מוצרים חדשים שייווצרו אוטומטית</div>
+        <div style="font-size:.78rem;color:var(--fg3);margin-bottom:8px">בחר קטגוריה ותת-קטגוריה ברירת מחדל — ייושם על כל <span id="import-new-count2">0</span> המוצרים החדשים (ניתן לערוך אח״כ)</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
           <label style="font-size:.8rem;font-weight:500">קטגוריה:</label>
           <select id="import-new-cat" style="font-size:.8rem;padding:4px 8px;border-radius:6px;border:1px solid var(--border)" onchange="importNewCatChanged()"></select>
@@ -2762,6 +2795,56 @@ function exportReportExcel() {
   URL.revokeObjectURL(url);
 }
 
+function exportTableExcel(type) {
+  const BOM = '﻿';
+  const lines = [];
+  if (type === 'supply') {
+    lines.push(['תאריך','מוצר','קטגוריה','תת-קטגוריה','פרטים','כמות','מחיר','ספק','הערות'].join(','));
+    const filtered = supply.filter(s => {
+      const p = getProduct(s.product_id);
+      if (!p) return false;
+      const catF = document.getElementById('sup-cat-filter')?.value;
+      const subcatF = document.getElementById('sup-subcat-filter')?.value;
+      if (catF && p.category_id !== catF) return false;
+      if (subcatF && p.subcategory_id !== subcatF) return false;
+      return true;
+    });
+    filtered.forEach(s => {
+      const p = getProduct(s.product_id);
+      const cat = getCat(p?.category_id);
+      const sub = getSubcat(p?.subcategory_id);
+      const det = p?.details ? Object.entries(p.details).map(([k,v])=>k+':'+v).join(' | ') : '';
+      lines.push([
+        '"'+(s.date||'')+'"', '"'+((p?.name||'').replace(/"/g,'""'))+'"',
+        '"'+((cat?.name||'').replace(/"/g,'""'))+'"', '"'+((sub?.name||'').replace(/"/g,'""'))+'"',
+        '"'+(det.replace(/"/g,'""'))+'"', s.qty||0, s.price||0,
+        '"'+((suppliers.find(sp=>sp.id===s.supplier_id)?.name||'').replace(/"/g,'""'))+'"',
+        '"'+((s.notes||'').replace(/"/g,'""'))+'"'
+      ].join(','));
+    });
+  } else {
+    lines.push(['תאריך','מוצר','קטגוריה','פרטים','כמות ספירה','הערות'].join(','));
+    counts.forEach(c => {
+      const p = getProduct(c.product_id);
+      const cat = getCat(p?.category_id);
+      const det = p?.details ? Object.entries(p.details).map(([k,v])=>k+':'+v).join(' | ') : '';
+      lines.push([
+        '"'+(c.date||'')+'"', '"'+((p?.name||'').replace(/"/g,'""'))+'"',
+        '"'+((cat?.name||'').replace(/"/g,'""'))+'"',
+        '"'+(det.replace(/"/g,'""'))+'"', c.count||0,
+        '"'+((c.notes||'').replace(/"/g,'""'))+'"'
+      ].join(','));
+    });
+  }
+  if (lines.length <= 1) { alert('אין נתונים לייצוא'); return; }
+  const blob = new Blob([BOM + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = (type==='supply'?'אספקות':'ספירות') + '_' + new Date().toISOString().slice(0,10) + '.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 function printReport() {
   const d = window._rpExportData;
   if (!d || !d.rows || !d.rows.length) { alert('אין נתונים להדפסה — בחר טווח תאריכים תחילה'); return; }
@@ -3856,6 +3939,14 @@ function _importGetDetailNames() {
 
 function importGoStep(n) {
   [1,2,3,4].forEach(i => document.getElementById('import-step-'+i).style.display = i===n?'':'none');
+  document.querySelectorAll('#import-stepper .step').forEach(el => {
+    const s = parseInt(el.dataset.step);
+    el.classList.toggle('active', s===n);
+    el.classList.toggle('done', s<n);
+  });
+  document.querySelectorAll('#import-stepper .step-line').forEach((el, idx) => {
+    el.classList.toggle('done', idx<n-1);
+  });
 }
 
 // ══ קריאת קובץ ══
@@ -4295,7 +4386,7 @@ function importBuildPreviewTable() {
 
   // כותרות
   let ths = '<th style="width:28px"><input type="checkbox" checked onchange="importToggleAll(this.checked)"></th>' +
-    '<th>#</th><th>תאריך *</th><th>מוצר *</th>';
+    '<th>#</th><th>תאריך *</th><th>מוצר *</th><th style="font-size:.75rem">קטגוריה</th>';
   if (mode==='supply') ths += '<th>כמות</th><th>מחיר</th><th>ספק</th>';
   else                  ths += '<th>כמות ספירה *</th>';
   ths += '<th>הערות</th>';
@@ -4327,6 +4418,20 @@ function importRenderPreviewRows() {
         (row._new_product ? `<div style="font-size:.7rem;color:var(--accent);font-weight:600">🆕 חדש: "${esc(row._product_raw)}"</div>` +
           (Object.keys(row._details||{}).length ? `<div style="font-size:.65rem;color:var(--fg3);margin-top:2px">פרטים: ${Object.entries(row._details).map(([k,v])=>esc(k)+': '+esc(String(v))).join(' · ')}</div>` : '') :
          row._product_raw&&!row._product_id ? `<div style="font-size:.7rem;color:var(--warn)">⚠️ "${esc(row._product_raw)}"</div>` : '') + '</td>';
+
+    // עמודת קטגוריה — לשורות מוצר חדש: dropdown, אחרת: הצגה
+    if (row._new_product) {
+      const catOpts = '<option value="">— ברירת מחדל —</option>' +
+        categories.map(c=>`<option value="${c.id}" ${row._import_cat_override===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
+      const rowSubcats = row._import_cat_override ? subcategories.filter(s=>s.category_id===row._import_cat_override) : [];
+      const subOpts = '<option value="">—</option>' +
+        rowSubcats.map(s=>`<option value="${s.id}" ${row._import_subcat_override===s.id?'selected':''}>${esc(s.name)}</option>`).join('');
+      cells += `<td style="font-size:.73rem"><select style="font-size:.72rem;width:80px;margin-bottom:2px" onchange="importRowCatChange(${ri},this.value)">${catOpts}</select><br><select style="font-size:.72rem;width:80px" onchange="importRowSubcatChange(${ri},this.value)">${subOpts}</select></td>`;
+    } else {
+      const p = row._product_id ? products.find(pr=>pr.id===row._product_id) : null;
+      const catName = p ? (getCat(p.category_id)?.name||'') : '';
+      cells += `<td style="font-size:.73rem;color:var(--fg3)">${esc(catName)}</td>`;
+    }
 
     if (mode==='supply') {
       cells +=
@@ -4398,7 +4503,13 @@ function importUpdateSummary() {
   const panel = document.getElementById('import-new-products-panel');
   if (panel) {
     panel.style.display = newProd ? '' : 'none';
-    if (newProd) importPopulateNewProductCats();
+    if (newProd) {
+      importPopulateNewProductCats();
+      const c1 = document.getElementById('import-new-count');
+      const c2 = document.getElementById('import-new-count2');
+      if (c1) c1.textContent = newProd;
+      if (c2) c2.textContent = newProd;
+    }
   }
 }
 
@@ -4425,6 +4536,19 @@ function importNewCatChanged() {
   subcatSel.onchange = () => { _importNewProductSubcatId = subcatSel.value; };
 }
 
+function importRowCatChange(ri, catId) {
+  const row = _importPreviewRows[ri];
+  if (!row) return;
+  row._import_cat_override = catId;
+  row._import_subcat_override = '';
+  importRenderPreviewRows();
+}
+function importRowSubcatChange(ri, subcatId) {
+  const row = _importPreviewRows[ri];
+  if (!row) return;
+  row._import_subcat_override = subcatId;
+}
+
 // ══ ייבוא בפועל ══
 async function importConfirm() {
   const rows = _importPreviewRows.filter(r=>r._include&&!r._errors.length);
@@ -4434,8 +4558,9 @@ async function importConfirm() {
   const newProdRows = rows.filter(r=>r._new_product);
   const defaultCat = _importNewProductCatId;
   const defaultSubcat = _importNewProductSubcatId;
-  if (newProdRows.length && (!defaultCat || !defaultSubcat)) {
-    alert('נא לבחור קטגוריה ותת-קטגוריה ברירת מחדל למוצרים חדשים');
+  const rowsMissingCat = newProdRows.filter(r => !(r._import_cat_override || defaultCat) || !(r._import_subcat_override || defaultSubcat));
+  if (rowsMissingCat.length) {
+    alert('נא לבחור קטגוריה ותת-קטגוריה (ברירת מחדל או לכל מוצר) למוצרים חדשים');
     return;
   }
 
@@ -4467,9 +4592,10 @@ async function importConfirm() {
           created.set(dedupKey, existCheck.id);
           continue;
         }
-        // בדוק קטגוריה מהעמודה אם קיימת
-        let catId = defaultCat, subcatId = defaultSubcat;
-        if (row._import_category_raw) {
+        // קטגוריה: עדיפות ל-override מהשורה, אח״כ מהעמודה, אח״כ ברירת מחדל
+        let catId = row._import_cat_override || defaultCat;
+        let subcatId = row._import_subcat_override || defaultSubcat;
+        if (!row._import_cat_override && row._import_category_raw) {
           const catMatch = categories.find(c=>c.name?.toLowerCase().trim()===row._import_category_raw.toLowerCase().trim());
           if (catMatch) {
             catId = catMatch.id;
