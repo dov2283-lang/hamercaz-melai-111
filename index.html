@@ -204,8 +204,20 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
 .btn.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 .btn.btn-primary:hover { opacity: .9; }
 .btn.btn-danger { background: var(--err-lt); color: var(--err); border-color: var(--err); }
-.empty { text-align: center; padding: 32px; color: var(--fg3); font-size: .88rem; }
+.empty { text-align: center; padding: 40px 24px; color: var(--fg3); font-size: .88rem; }
+.empty::before { content: '📋'; display: block; font-size: 2rem; margin-bottom: 8px; opacity: .5; }
 .spinner { text-align: center; padding: 32px; color: var(--fg3); }
+
+/* ── TOAST ── */
+.toast-container { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:200; display:flex; flex-direction:column; gap:8px; align-items:center; }
+.toast { padding:10px 20px; border-radius:var(--r); font-size:.85rem; font-weight:600; box-shadow:0 4px 16px rgba(0,0,0,.15); animation: toastIn .3s ease-out; max-width:90vw; text-align:center; }
+.toast.ok { background:var(--ok); color:#fff; }
+.toast.err { background:var(--err); color:#fff; }
+.toast.info { background:var(--accent); color:#fff; }
+@keyframes toastIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+
+/* ── KEYBOARD SHORTCUT HINT ── */
+.kbd { display:inline-block; padding:1px 5px; border:1px solid var(--border); border-radius:3px; font-size:.7rem; color:var(--fg3); background:var(--surface2); font-family:monospace; margin-right:4px; }
 
 /* ── ADMIN ── */
 .admin-section { margin-bottom: 24px; }
@@ -756,7 +768,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
       <div style="font-size:.8rem;color:var(--fg3);margin-bottom:10px">ניתן לערוך כל שורה, לסמן/לבטל שורות שלא לייבא, או למחוק שגויות</div>
       <div id="import-new-products-panel" style="display:none;background:var(--accent-lt);border-radius:8px;padding:10px 14px;margin-bottom:10px;border:1px solid var(--accent)">
         <div style="font-weight:600;font-size:.85rem;margin-bottom:6px">🆕 זוהו <span id="import-new-count">0</span> מוצרים חדשים שייווצרו אוטומטית</div>
-        <div style="font-size:.78rem;color:var(--fg3);margin-bottom:8px">בחר קטגוריה ותת-קטגוריה ברירת מחדל — ייושם על כל <span id="import-new-count2">0</span> המוצרים החדשים (ניתן לערוך אח״כ)</div>
+        <div style="font-size:.78rem;color:var(--fg3);margin-bottom:8px">ברירת מחדל למוצרים שלא סווגו בעמודת קטגוריה/תת-קטגוריה (ניתן גם לבחור בנפרד בעמודת קטגוריה בטבלה)</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
           <label style="font-size:.8rem;font-weight:500">קטגוריה:</label>
           <select id="import-new-cat" style="font-size:.8rem;padding:4px 8px;border-radius:6px;border:1px solid var(--border)" onchange="importNewCatChanged()"></select>
@@ -1160,6 +1172,17 @@ async function loadAll() {
 // ══════════════════════════════════════════
 const esc = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const fmtDate = d => { if (!d) return '—'; const [y,m,dd] = d.split('-'); return dd+'/'+m+'/'+(y||'').slice(2); };
+
+// Toast notifications
+function showToast(msg, type='info', duration=3000) {
+  let c = document.querySelector('.toast-container');
+  if (!c) { c = document.createElement('div'); c.className='toast-container'; document.body.appendChild(c); }
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; t.style.transition='opacity .3s'; setTimeout(() => t.remove(), 300); }, duration);
+}
 const fmtMoney = v => v == null ? '—' : (Number(v)<0?'-₪':'₪') + Math.abs(Number(v)).toLocaleString('he-IL',{minimumFractionDigits:0,maximumFractionDigits:2});
 
 // תאריך עברי מלא — יום באותיות + חודש + שנה כתשפ"ח
@@ -4421,16 +4444,28 @@ function importRenderPreviewRows() {
 
     // עמודת קטגוריה — לשורות מוצר חדש: dropdown, אחרת: הצגה
     if (row._new_product) {
+      // זיהוי קטגוריה: override > מנתוני עמודה > ריק
+      let selCat = row._import_cat_override || '';
+      let selSub = row._import_subcat_override || '';
+      if (!selCat && row._import_category_raw) {
+        const cm = categories.find(c=>c.name?.toLowerCase().trim()===row._import_category_raw.toLowerCase().trim());
+        if (cm) { selCat = cm.id; row._import_cat_override = cm.id; }
+      }
+      if (selCat && !selSub && row._import_subcategory_raw) {
+        const sm = subcategories.find(s=>s.category_id===selCat && s.name?.toLowerCase().trim()===row._import_subcategory_raw.toLowerCase().trim());
+        if (sm) { selSub = sm.id; row._import_subcat_override = sm.id; }
+      }
       const catOpts = '<option value="">— ברירת מחדל —</option>' +
-        categories.map(c=>`<option value="${c.id}" ${row._import_cat_override===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
-      const rowSubcats = row._import_cat_override ? subcategories.filter(s=>s.category_id===row._import_cat_override) : [];
+        categories.map(c=>`<option value="${c.id}" ${selCat===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
+      const rowSubcats = selCat ? subcategories.filter(s=>s.category_id===selCat) : [];
       const subOpts = '<option value="">—</option>' +
-        rowSubcats.map(s=>`<option value="${s.id}" ${row._import_subcat_override===s.id?'selected':''}>${esc(s.name)}</option>`).join('');
+        rowSubcats.map(s=>`<option value="${s.id}" ${selSub===s.id?'selected':''}>${esc(s.name)}</option>`).join('');
       cells += `<td style="font-size:.73rem"><select style="font-size:.72rem;width:80px;margin-bottom:2px" onchange="importRowCatChange(${ri},this.value)">${catOpts}</select><br><select style="font-size:.72rem;width:80px" onchange="importRowSubcatChange(${ri},this.value)">${subOpts}</select></td>`;
     } else {
       const p = row._product_id ? products.find(pr=>pr.id===row._product_id) : null;
       const catName = p ? (getCat(p.category_id)?.name||'') : '';
-      cells += `<td style="font-size:.73rem;color:var(--fg3)">${esc(catName)}</td>`;
+      const subName = p ? (getSubcat(p.subcategory_id)?.name||'') : '';
+      cells += `<td style="font-size:.73rem;color:var(--fg3)">${esc(catName)}${subName ? '<br><span style="font-size:.68rem">'+esc(subName)+'</span>' : ''}</td>`;
     }
 
     if (mode==='supply') {
@@ -4554,14 +4589,24 @@ async function importConfirm() {
   const rows = _importPreviewRows.filter(r=>r._include&&!r._errors.length);
   if (!rows.length) { alert('אין שורות תקינות לייבוא'); return; }
 
-  // בדיקה: אם יש מוצרים חדשים, חובה לבחור קטגוריה ותת-קטגוריה
+  // בדיקה: כל מוצר חדש צריך קטגוריה — מ-override בשורה, מנתוני העמודה, או מברירת מחדל
   const newProdRows = rows.filter(r=>r._new_product);
   const defaultCat = _importNewProductCatId;
   const defaultSubcat = _importNewProductSubcatId;
-  const rowsMissingCat = newProdRows.filter(r => !(r._import_cat_override || defaultCat) || !(r._import_subcat_override || defaultSubcat));
-  if (rowsMissingCat.length) {
-    alert('נא לבחור קטגוריה ותת-קטגוריה (ברירת מחדל או לכל מוצר) למוצרים חדשים');
-    return;
+  if (newProdRows.length) {
+    const rowsMissingCat = newProdRows.filter(r => {
+      if (r._import_cat_override) return false;
+      if (r._import_category_raw) {
+        const catMatch = categories.find(c=>c.name?.toLowerCase().trim()===r._import_category_raw.toLowerCase().trim());
+        if (catMatch) return false;
+      }
+      if (defaultCat) return false;
+      return true;
+    });
+    if (rowsMissingCat.length) {
+      alert('יש ' + rowsMissingCat.length + ' מוצרים חדשים ללא קטגוריה. בחר ברירת מחדל או סווג בנפרד בטבלה');
+      return;
+    }
   }
 
   const btn = document.getElementById('import-confirm-btn');
