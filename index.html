@@ -340,7 +340,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <div class="card-hd">🔍 חיפוש מוצרים מהיר</div>
         <div class="card-body">
           <div class="dash-search-bar">
-            <input id="dash-search" placeholder="חיפוש לפי שם או ברקוד..." oninput="renderDashSearch()">
+            <input id="dash-search" placeholder="חיפוש לפי שם, ברקוד או מידה..." oninput="renderDashSearch()">
             <select id="dash-cat-filter" onchange="renderDashSearch()"><option value="">כל הקטגוריות</option></select>
             <select id="dash-subcat-filter" onchange="renderDashSearch()"><option value="">כל תת-הקטגוריות</option></select>
             <select id="dash-stock-filter" onchange="renderDashSearch()">
@@ -368,8 +368,9 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <div class="section-title" style="margin:0">מוצרים</div>
         <button class="fbar-toggle" onclick="this.parentElement.classList.toggle('collapsed')">🔍 פילטרים</button>
         <div class="hdr-spacer" style="flex:1"></div>
-        <input id="prod-search" placeholder="חיפוש..." oninput="renderProducts()">
+        <input id="prod-search" placeholder="חיפוש שם/ברקוד/מידה..." oninput="renderProducts()">
         <select id="prod-cat-filter" onchange="renderProducts()"><option value="">כל הקטגוריות</option></select>
+        <select id="prod-mida-filter" onchange="renderProducts()"><option value="">כל המידות</option></select>
         <select id="prod-status-filter" onchange="renderProducts()">
           <option value="active">פעילים בלבד</option>
           <option value="all">הכל</option>
@@ -424,7 +425,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <table>
           <thead><tr>
             <th style="width:34px"><input type="checkbox" id="sup-check-all" onchange="supToggleAll(this.checked)" title="בחר הכל"></th>
-            <th>תאריך</th><th>מוצר</th><th>קטגוריה</th><th>כמות</th><th>מחיר</th><th>ספק</th><th>הערות</th><th>פעולות</th>
+            <th>תאריך</th><th>מוצר</th><th>מידה</th><th>קטגוריה</th><th>כמות</th><th>מחיר</th><th>ספק</th><th>הערות</th><th>פעולות</th>
           </tr></thead>
           <tbody id="sup-tbody"></tbody>
         </table>
@@ -454,7 +455,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <table>
           <thead><tr>
             <th style="width:34px"><input type="checkbox" id="cnt-check-all" onchange="cntToggleAll(this.checked)" title="בחר הכל"></th>
-            <th>תאריך</th><th>מוצר</th><th>קטגוריה</th><th>כמות</th><th>הערות</th><th>פעולות</th>
+            <th>תאריך</th><th>מוצר</th><th>מידה</th><th>קטגוריה</th><th>כמות</th><th>הערות</th><th>פעולות</th>
           </tr></thead>
           <tbody id="cnt-tbody"></tbody>
         </table>
@@ -1487,7 +1488,7 @@ function renderDashSearch() {
   let list = products.filter(p => {
     if (catF && p.category_id !== catF) return false;
     if (subF && p.subcategory_id !== subF) return false;
-    if (q && !(p.name||'').toLowerCase().includes(q) && !(p.barcode||'').toLowerCase().includes(q)) return false;
+    if (q && !(p.name||'').toLowerCase().includes(q) && !(p.barcode||'').toLowerCase().includes(q) && !String(getProductMida(p)).includes(q)) return false;
     if (stockF) {
       const s = currentStock(p.id);
       if (stockF === 'instock' && s <= 0) return false;
@@ -1508,7 +1509,7 @@ function renderDashSearch() {
       const cat = getCat(p.category_id);
       return '<div class="dash-prod-card" onclick="editProduct(\'' + p.id + '\')">' +
         '<div>' +
-          '<div class="dpc-name">' + esc(p.name) + '</div>' +
+          '<div class="dpc-name">' + esc(p.name) + (getProductMida(p) ? ' <span style="font-weight:800;color:var(--accent)">[' + esc(String(getProductMida(p))) + ']</span>' : '') + '</div>' +
           '<div class="dpc-details">' +
             (cat ? '<span class="badge badge-cat" style="font-size:.68rem">' + esc(cat.name) + '</span> ' : '') +
             (sub ? '<span style="font-size:.74rem;color:var(--fg3)">' + esc(sub.name) + '</span> ' : '') +
@@ -1527,7 +1528,7 @@ function renderDashSearch() {
       const sub = getSubcat(p.subcategory_id);
       const cat = getCat(p.category_id);
       return '<div class="dash-prod-card" onclick="editProduct(\'' + p.id + '\')">' +
-        '<div class="dpc-name">' + esc(p.name) + '</div>' +
+        '<div class="dpc-name">' + esc(p.name) + (getProductMida(p) ? ' <span style="font-weight:800;color:var(--accent)">[' + esc(String(getProductMida(p))) + ']</span>' : '') + '</div>' +
         '<div class="dpc-details">' +
           (cat ? '<span class="badge badge-cat" style="font-size:.7rem">' + esc(cat.name) + '</span> ' : '') +
           (sub ? '<span style="font-size:.76rem;color:var(--fg3)">' + esc(sub.name) + '</span>' : '') +
@@ -1557,15 +1558,21 @@ function getDetailTypes(subcatId) {
 }
 
 // תצוגת פרטי מוצר כ-badges — מקבל אובייקט details ישירות
-function detailBadgesFromObj(details) {
+function detailBadgesFromObj(details, excludeKeys) {
   if (!details || typeof details !== 'object') return '';
-  return Object.entries(details).map(([k,v]) =>
+  const skip = excludeKeys || [];
+  return Object.entries(details).filter(([k])=>!skip.includes(k)).map(([k,v]) =>
     '<span style="display:inline-block;background:var(--accent-lt);color:var(--accent);border-radius:4px;padding:1px 7px;font-size:.74rem;margin:1px;font-weight:600">' + esc(k) + ': ' + esc(String(v)) + '</span>'
   ).join('');
 }
-// תצוגת פרטי מוצר כ-badges — מקבל אובייקט product
+// תצוגת פרטי מוצר כ-badges — מקבל אובייקט product, מסנן מידה שמוצגת בעמודה נפרדת
 function detailBadges(product) {
-  return detailBadgesFromObj(product?.details);
+  return detailBadgesFromObj(product?.details, ['מידה']);
+}
+// חילוץ מידה ממוצר
+function getProductMida(product) {
+  if (!product?.details) return '';
+  return product.details['מידה'] || '';
 }
 
 let _prodSelected = new Set();
@@ -1573,15 +1580,24 @@ let _prodSelected = new Set();
 function renderProducts() {
   const q = (document.getElementById('prod-search')?.value||'').toLowerCase();
   const catF = document.getElementById('prod-cat-filter')?.value||'';
+  const midaF = document.getElementById('prod-mida-filter')?.value||'';
   const statusF = document.getElementById('prod-status-filter')?.value||'active';
   const catSel = document.getElementById('prod-cat-filter');
   const curCat = catSel.value;
   catSel.innerHTML = '<option value="">כל הקטגוריות</option>' + categories.map(c => '<option value="' + c.id + '"' + (c.id===curCat?' selected':'') + '>' + esc(c.name) + '</option>').join('');
+  // מלא רשימת מידות
+  const midaSel = document.getElementById('prod-mida-filter');
+  if (midaSel) {
+    const curMida = midaSel.value;
+    const allMidas = [...new Set(products.map(p=>String(getProductMida(p)||'')).filter(Boolean))].sort((a,b)=>Number(a)-Number(b));
+    midaSel.innerHTML = '<option value="">כל המידות</option>' + allMidas.map(m=>'<option value="'+esc(m)+'"'+(m===curMida?' selected':'')+'>'+esc(m)+'</option>').join('');
+  }
   let list = products.filter(p => {
     if (catF && p.category_id !== catF) return false;
+    if (midaF && String(getProductMida(p)) !== midaF) return false;
     if (statusF === 'active' && p.is_active === false) return false;
     if (statusF === 'inactive' && p.is_active !== false) return false;
-    if (q && !(p.name||'').toLowerCase().includes(q) && !(p.barcode||'').toLowerCase().includes(q)) return false;
+    if (q && !(p.name||'').toLowerCase().includes(q) && !(p.barcode||'').toLowerCase().includes(q) && !String(getProductMida(p)).includes(q)) return false;
     return true;
   });
   const canEdit = userCanEdit();
@@ -1589,7 +1605,7 @@ function renderProducts() {
   const allChecked = list.length > 0 && list.every(p => _prodSelected.has(p.id));
   document.getElementById('prod-thead').innerHTML = '<tr>' +
     (canEdit ? '<th style="width:32px"><input type="checkbox" ' + (allChecked?'checked':'') + ' onchange="prodToggleAll(this.checked)" title="בחר הכל"></th>' : '<th></th>') +
-    '<th>שם</th><th>ברקוד</th><th>קטגוריה</th><th>תת-קטגוריה</th><th>פרטים</th><th>מחיר</th><th>מלאי</th><th>פעולות</th></tr>';
+    '<th>שם</th><th>ברקוד</th><th>קטגוריה</th><th>תת-קטגוריה</th><th>מידה</th><th>פרטים</th><th>מחיר</th><th>מלאי</th><th>פעולות</th></tr>';
   document.getElementById('prod-tbody').innerHTML = list.length ? list.map(p => {
     const stk = currentStock(p.id);
     const sub = getSubcat(p.subcategory_id);
@@ -1601,6 +1617,7 @@ function renderProducts() {
       '<td style="font-size:.8rem;direction:ltr">' + esc(p.barcode||'—') + '</td>' +
       '<td>' + catBadge(p.category_id) + '</td>' +
       '<td style="font-size:.8rem;color:var(--fg2)">' + esc(sub?.name||'—') + '</td>' +
+      '<td style="font-weight:700;text-align:center">' + esc(String(getProductMida(p)||'—')) + '</td>' +
       '<td>' + detailBadges(p) + '</td>' +
       '<td class="tbl-num">' + fmtMoney(p.price) + '</td>' +
       '<td class="tbl-num" style="font-weight:700;color:' + (inactive?'var(--fg3)':(stk===0?'var(--err)':'var(--ok)')) + '">' + stk + '</td>' +
@@ -1609,7 +1626,7 @@ function renderProducts() {
         '<button class="btn-sm btn-danger" onclick="deleteProduct(\'' + p.id + '\')">מחק</button>' +
       '</td>' +
       '</tr>';
-  }).join('') : '<tr><td colspan="9"><div class="empty">אין מוצרים</div></td></tr>';
+  }).join('') : '<tr><td colspan="10"><div class="empty">אין מוצרים</div></td></tr>';
   _prodUpdateBulkBar();
 }
 
@@ -1636,12 +1653,14 @@ function prodClearSelection() {
 function _prodVisibleList() {
   const q = (document.getElementById('prod-search')?.value||'').toLowerCase();
   const catF = document.getElementById('prod-cat-filter')?.value||'';
+  const midaF = document.getElementById('prod-mida-filter')?.value||'';
   const statusF = document.getElementById('prod-status-filter')?.value||'active';
   return products.filter(p => {
     if (catF && p.category_id !== catF) return false;
+    if (midaF && String(getProductMida(p)) !== midaF) return false;
     if (statusF === 'active' && p.is_active === false) return false;
     if (statusF === 'inactive' && p.is_active !== false) return false;
-    if (q && !(p.name||'').toLowerCase().includes(q) && !(p.barcode||'').toLowerCase().includes(q)) return false;
+    if (q && !(p.name||'').toLowerCase().includes(q) && !(p.barcode||'').toLowerCase().includes(q) && !String(getProductMida(p)).includes(q)) return false;
     return true;
   });
 }
@@ -1969,12 +1988,13 @@ function renderSupply() {
     return '<tr data-id="' + s.id + '">' +
       '<td><input type="checkbox" class="sup-row-check" data-id="' + s.id + '" onchange="supOnCheckChange()"></td>' +
       '<td>' + fmtDate(s.date) + '</td>' +
-      '<td><strong>' + esc(p?.name||'—') + '</strong>' + '<div style="margin-top:2px">' + (s.details && Object.keys(s.details).length ? detailBadgesFromObj(s.details) : detailBadges(p)) + '</div></td>' +
+      '<td><strong>' + esc(p?.name||'—') + '</strong>' + '<div style="margin-top:2px">' + (s.details && Object.keys(s.details).length ? detailBadgesFromObj(s.details, ['מידה']) : detailBadges(p)) + '</div></td>' +
+      '<td style="font-weight:700;text-align:center">' + esc(String(getProductMida(p)||'—')) + '</td>' +
       '<td>' + catBadge(p?.category_id) + '</td>' +
       '<td class="tbl-num">' + s.qty + '</td><td class="tbl-num">' + fmtMoney(s.price) + '</td>' +
       '<td style="font-size:.8rem">' + esc(v?.name||'—') + '</td><td style="font-size:.8rem;color:var(--fg3)">' + esc(s.notes||'—') + '</td>' +
       '<td><button class="btn-sm" onclick="editSupply(\'' + s.id + '\')">עריכה</button> <button class="btn-sm btn-danger" onclick="deleteSupply(\'' + s.id + '\')">מחק</button></td></tr>';
-  }).join('') : '<tr><td colspan="9"><div class="empty">אין אספקות</div></td></tr>';
+  }).join('') : '<tr><td colspan="10"><div class="empty">אין אספקות</div></td></tr>';
 }
 
 // ── בחירת שורות — אספקות ──
@@ -2349,12 +2369,13 @@ function renderCounts() {
     return '<tr data-id="' + c.id + '">' +
       '<td><input type="checkbox" class="cnt-row-check" data-id="' + c.id + '" onchange="cntOnCheckChange()"></td>' +
       '<td>' + fmtDate(c.date) + '</td>' +
-      '<td><strong>' + esc(p?.name||'—') + '</strong>' + '<div style="margin-top:2px">' + (c.details && Object.keys(c.details).length ? detailBadgesFromObj(c.details) : detailBadges(p)) + '</div></td>' +
+      '<td><strong>' + esc(p?.name||'—') + '</strong>' + '<div style="margin-top:2px">' + (c.details && Object.keys(c.details).length ? detailBadgesFromObj(c.details, ['מידה']) : detailBadges(p)) + '</div></td>' +
+      '<td style="font-weight:700;text-align:center">' + esc(String(getProductMida(p)||'—')) + '</td>' +
       '<td>' + catBadge(p?.category_id) + '</td>' +
       '<td class="tbl-num" style="font-weight:700">' + c.count + '</td>' +
       '<td style="font-size:.8rem;color:var(--fg3)">' + esc(c.notes||'—') + '</td>' +
       '<td><button class="btn-sm" onclick="editCount(\'' + c.id + '\')">עריכה</button> <button class="btn-sm btn-danger" onclick="deleteCount(\'' + c.id + '\')">מחק</button></td></tr>';
-  }).join('') : '<tr><td colspan="7"><div class="empty">אין ספירות</div></td></tr>';
+  }).join('') : '<tr><td colspan="8"><div class="empty">אין ספירות</div></td></tr>';
 }
 
 // ── בחירת שורות — ספירות ──
