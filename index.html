@@ -133,8 +133,9 @@ tr:hover td { background: var(--surface2); }
 .tbl-num { text-align: left; font-variant-numeric: tabular-nums; direction: ltr; }
 
 /* ── FBAR ── */
-.fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px;
-  position: sticky; top: 0; z-index: 20; background: var(--bg); padding: 10px 0 8px; }
+.fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 0;
+  position: sticky; top: 0; z-index: 20; background: var(--bg); padding: 10px 14px 8px;
+  border-bottom: 2px solid var(--border); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
 .fbar input, .fbar select {
   padding: 7px 11px; border: 1px solid var(--border); border-radius: var(--rs);
   background: var(--surface); color: var(--fg); font-size: .85rem; font-family: inherit;
@@ -4323,7 +4324,8 @@ function importRenderPreviewRows() {
       `<td style="color:var(--fg3);font-size:.73rem">${ri+1}</td>` +
       `<td><input type="date" value="${esc(row.date||'')}" style="font-size:.77rem;width:110px" onchange="importUpdateCell(${ri},'date',this.value)"></td>` +
       `<td><select style="font-size:.77rem;min-width:110px" onchange="importUpdateCell(${ri},'_product_id',this.value)">${prodOpts}</select>` +
-        (row._new_product ? `<div style="font-size:.7rem;color:var(--accent);font-weight:600">🆕 חדש: "${esc(row._product_raw)}"</div>` :
+        (row._new_product ? `<div style="font-size:.7rem;color:var(--accent);font-weight:600">🆕 חדש: "${esc(row._product_raw)}"</div>` +
+          (Object.keys(row._details||{}).length ? `<div style="font-size:.65rem;color:var(--fg3);margin-top:2px">פרטים: ${Object.entries(row._details).map(([k,v])=>esc(k)+': '+esc(String(v))).join(' · ')}</div>` : '') :
          row._product_raw&&!row._product_id ? `<div style="font-size:.7rem;color:var(--warn)">⚠️ "${esc(row._product_raw)}"</div>` : '') + '</td>';
 
     if (mode==='supply') {
