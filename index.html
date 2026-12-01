@@ -370,7 +370,8 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <button class="fbar-toggle" onclick="this.parentElement.classList.toggle('collapsed')">🔍 פילטרים</button>
         <div class="hdr-spacer" style="flex:1"></div>
         <input id="prod-search" placeholder="חיפוש שם/ברקוד/מידה..." oninput="renderProducts()">
-        <select id="prod-cat-filter" onchange="renderProducts()"><option value="">כל הקטגוריות</option></select>
+        <select id="prod-cat-filter" onchange="prodCatFilterChanged();renderProducts()"><option value="">כל הקטגוריות</option></select>
+        <select id="prod-subcat-filter" onchange="renderProducts()"><option value="">כל תתי-הקטגוריות</option></select>
         <select id="prod-mida-filter" onchange="renderProducts()"><option value="">כל המידות</option></select>
         <select id="prod-status-filter" onchange="renderProducts()">
           <option value="active">פעילים בלבד</option>
@@ -379,6 +380,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         </select>
         <button class="btn-sm btn-primary" onclick="openProductModal()">+ מוצר חדש</button>
       </div>
+      <div id="prod-summary-bar" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:6px 14px;margin-bottom:8px;font-size:.85rem;color:var(--fg2);text-align:center"></div>
       <!-- סרגל פעולות אצווה -->
       <div id="prod-bulk-bar" class="bulk-bar" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:8px 14px;margin-bottom:8px;align-items:center;gap:10px;flex-wrap:wrap">
         <span id="prod-bulk-count" style="font-size:.85rem;font-weight:600;color:var(--fg)"></span>
@@ -468,27 +470,22 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
       <div class="section-title">דוחות מלאי</div>
       <div class="fbar" style="flex-wrap:wrap;gap:8px;align-items:flex-end">
         <div style="display:flex;flex-direction:column;gap:3px">
-          <label style="font-size:.74rem;color:var(--fg3)">מתאריך</label>
-          <input type="date" id="rp-from" onchange="renderReport()" style="max-width:145px">
-        </div>
-        <div style="display:flex;flex-direction:column;gap:3px">
-          <label style="font-size:.74rem;color:var(--fg3)">עד תאריך</label>
-          <input type="date" id="rp-to" onchange="renderReport()" style="max-width:145px">
-        </div>
-        <div style="display:flex;flex-direction:column;gap:3px">
-          <label style="font-size:.74rem;color:var(--fg3)">קטגוריה</label>
-          <select id="rp-cat" onchange="renderReport()" style="min-width:140px"><option value="">כל הקטגוריות</option></select>
+          <label style="font-size:.74rem;color:var(--fg3);font-weight:600">קטגוריה <span style="color:var(--err)">*</span></label>
+          <select id="rp-cat" onchange="rpCatChanged()" style="min-width:160px"><option value="">-- בחר קטגוריה --</option></select>
         </div>
         <div style="display:flex;flex-direction:column;gap:3px">
           <label style="font-size:.74rem;color:var(--fg3)">תת-קטגוריה</label>
-          <select id="rp-subcat" onchange="renderReport()" style="min-width:140px"><option value="">כל תת-הקטגוריות</option></select>
+          <select id="rp-subcat" onchange="rpSubcatChanged()" style="min-width:160px"><option value="">כל תת-הקטגוריות</option></select>
         </div>
         <div style="display:flex;gap:6px;margin-right:auto;align-self:flex-end">
-          <button class="btn-sm" id="rp-view-toggle" onclick="toggleRpView()">📋 תצוגת תנועות</button>
-          <button class="btn-sm" onclick="exportReportExcel()" title="ייצוא לאקסל">📥 אקסל</button>
-          <button class="btn-sm" onclick="printReport()" title="הדפסה">🖨️ הדפס</button>
+          <button class="btn-sm" id="rp-view-toggle" onclick="toggleRpView()" style="display:none">📋 תצוגת תנועות</button>
+          <button class="btn-sm" onclick="exportReportExcel()" title="ייצוא לאקסל" id="rp-export-btn" style="display:none">📥 אקסל</button>
+          <button class="btn-sm" onclick="printReport()" title="הדפסה" id="rp-print-btn" style="display:none">🖨️ הדפס</button>
         </div>
       </div>
+      <div id="rp-tip" style="display:none;margin:8px 0;padding:8px 14px;background:var(--accent-lt);border-radius:var(--rs);font-size:.8rem;color:var(--accent)">💡 לצפייה בנתונים מדויקים יותר, מומלץ לבחור גם תת-קטגוריה</div>
+      <div id="rp-subcat-warn" style="display:none;margin:6px 0;padding:8px 14px;background:#fff3cd;border:1px solid #ffc107;border-radius:var(--rs);font-size:.8rem;color:#856404"></div>
+      <div id="rp-dates-area" style="margin:10px 0"></div>
       <div id="rp-date-heb" style="font-size:.8rem;color:var(--fg3);margin:6px 0 2px;min-height:18px"></div>
       <div id="rp-insight" style="margin-bottom:8px"></div>
       <div id="rp-summary" class="tiles"></div>
@@ -1167,6 +1164,7 @@ async function loadAll() {
     supply = supply.filter(s => allowedProductIds.has(s.product_id));
     counts = counts.filter(c => allowedProductIds.has(c.product_id));
   }
+  invalidateSubcatCache();
 }
 
 // ══════════════════════════════════════════
@@ -1238,32 +1236,71 @@ function catBadge(catId) {
   return c ? '<span class="badge badge-cat">' + esc(c.name) + '</span>' : '';
 }
 
+let _subcatDatesCache = null;
+function getSubcatCountDates() {
+  if (_subcatDatesCache) return _subcatDatesCache;
+  const pMap = {};
+  products.forEach(p => { if (p.subcategory_id) pMap[p.id] = p.subcategory_id; });
+  const m = {};
+  counts.forEach(c => {
+    const sc = pMap[c.product_id];
+    if (sc) { if (!m[sc]) m[sc] = new Set(); m[sc].add(c.date); }
+  });
+  for (const k in m) m[k] = [...m[k]].sort((a,b) => b.localeCompare(a));
+  _subcatDatesCache = m;
+  return m;
+}
+function invalidateSubcatCache() { _subcatDatesCache = null; }
+
 function stockAt(productId, date) {
+  const prod = products.find(p => p.id === productId);
+  const subcatId = prod?.subcategory_id;
   const relCounts = counts.filter(c => c.product_id === productId && c.date <= date)
     .sort((a,b) => b.date.localeCompare(a.date));
+  const productLastDate = relCounts.length ? relCounts[0].date : null;
+  if (subcatId) {
+    const subcatDates = getSubcatCountDates()[subcatId] || [];
+    const subcatLastDate = subcatDates.find(d => d <= date) || null;
+    if (subcatLastDate && (!productLastDate || subcatLastDate > productLastDate)) return 0;
+  }
   if (!relCounts.length) return 0;
-  const lastDate = relCounts[0].date;
-  return relCounts.filter(c => c.date === lastDate).reduce((s,c) => s + (Number(c.count)||0), 0);
+  return relCounts.filter(c => c.date === productLastDate).reduce((s,c) => s + (Number(c.count)||0), 0);
 }
 
 // מלאי פתיחה = ספירה אחרונה לפני תחילת הטווח (לא כולל יום הפתיחה)
 function openingStockInfo(productId, rangeStart) {
+  const prod = products.find(p => p.id === productId);
+  const subcatId = prod?.subcategory_id;
   const before = counts.filter(c => c.product_id === productId && c.date < rangeStart)
     .sort((a,b) => b.date.localeCompare(a.date));
+  const productLastDate = before.length ? before[0].date : null;
+  if (subcatId) {
+    const subcatDates = getSubcatCountDates()[subcatId] || [];
+    const subcatLastDate = subcatDates.find(d => d < rangeStart) || null;
+    if (subcatLastDate && (!productLastDate || subcatLastDate > productLastDate))
+      return { qty: 0, date: subcatLastDate, dateHeb: fmtHebrewDate(subcatLastDate) };
+  }
   if (!before.length) return { qty: 0, date: null, dateHeb: null };
-  const lastDate = before[0].date;
-  const qty = before.filter(c => c.date === lastDate).reduce((s,c) => s + (Number(c.count)||0), 0);
-  return { qty, date: lastDate, dateHeb: fmtHebrewDate(lastDate) };
+  const qty = before.filter(c => c.date === productLastDate).reduce((s,c) => s + (Number(c.count)||0), 0);
+  return { qty, date: productLastDate, dateHeb: fmtHebrewDate(productLastDate) };
 }
 
 // מלאי סגירה = ספירה אחרונה בתוך הטווח (כולל יום הסגירה)
 function closingStockInfo(productId, rangeStart, rangeEnd) {
+  const prod = products.find(p => p.id === productId);
+  const subcatId = prod?.subcategory_id;
   const inRange = counts.filter(c => c.product_id === productId && c.date >= rangeStart && c.date <= rangeEnd)
     .sort((a,b) => b.date.localeCompare(a.date));
+  const productLastDate = inRange.length ? inRange[0].date : null;
+  if (subcatId) {
+    const subcatDates = getSubcatCountDates()[subcatId] || [];
+    const subcatLastDate = subcatDates.find(d => d >= rangeStart && d <= rangeEnd) || null;
+    if (subcatLastDate && (!productLastDate || subcatLastDate > productLastDate))
+      return { qty: 0, date: subcatLastDate, dateHeb: fmtHebrewDate(subcatLastDate), hasMiddle: false, middleCount: 0 };
+  }
   if (!inRange.length) return { qty: 0, date: null, dateHeb: null };
-  const lastDate = inRange[0].date;
+  const lastDate = productLastDate;
   const qty = inRange.filter(c => c.date === lastDate).reduce((s,c) => s + (Number(c.count)||0), 0);
-  // ספירות ביניים (לא הראשונה ולא האחרונה)
   const allDates = [...new Set(inRange.map(c => c.date))].sort();
   const hasMiddle = allDates.length > 1;
   return { qty, date: lastDate, dateHeb: fmtHebrewDate(lastDate), hasMiddle, middleCount: allDates.length - 1 };
@@ -1578,14 +1615,31 @@ function getProductMida(product) {
 
 let _prodSelected = new Set();
 
+function prodCatFilterChanged() {
+  const catF = document.getElementById('prod-cat-filter')?.value||'';
+  const subSel = document.getElementById('prod-subcat-filter');
+  if (!subSel) return;
+  const curSub = subSel.value;
+  const subs = catF ? subcategories.filter(s => s.category_id === catF) : subcategories;
+  subSel.innerHTML = '<option value="">כל תתי-הקטגוריות</option>' + subs.map(s => '<option value="' + s.id + '"' + (s.id===curSub?' selected':'') + '>' + esc(s.name) + '</option>').join('');
+}
+
 function renderProducts() {
   const q = (document.getElementById('prod-search')?.value||'').toLowerCase();
   const catF = document.getElementById('prod-cat-filter')?.value||'';
+  const subcatF = document.getElementById('prod-subcat-filter')?.value||'';
   const midaF = document.getElementById('prod-mida-filter')?.value||'';
   const statusF = document.getElementById('prod-status-filter')?.value||'active';
   const catSel = document.getElementById('prod-cat-filter');
   const curCat = catSel.value;
   catSel.innerHTML = '<option value="">כל הקטגוריות</option>' + categories.map(c => '<option value="' + c.id + '"' + (c.id===curCat?' selected':'') + '>' + esc(c.name) + '</option>').join('');
+  // מלא רשימת תתי-קטגוריות
+  const subSel = document.getElementById('prod-subcat-filter');
+  if (subSel) {
+    const curSub = subSel.value;
+    const subs = catF ? subcategories.filter(s => s.category_id === catF) : subcategories;
+    subSel.innerHTML = '<option value="">כל תתי-הקטגוריות</option>' + subs.map(s => '<option value="' + s.id + '"' + (s.id===curSub?' selected':'') + '>' + esc(s.name) + '</option>').join('');
+  }
   // מלא רשימת מידות
   const midaSel = document.getElementById('prod-mida-filter');
   if (midaSel) {
@@ -1595,6 +1649,7 @@ function renderProducts() {
   }
   let list = products.filter(p => {
     if (catF && p.category_id !== catF) return false;
+    if (subcatF && p.subcategory_id !== subcatF) return false;
     if (midaF && String(getProductMida(p)) !== midaF) return false;
     if (statusF === 'active' && p.is_active === false) return false;
     if (statusF === 'inactive' && p.is_active !== false) return false;
@@ -1629,6 +1684,14 @@ function renderProducts() {
       '</tr>';
   }).join('') : '<tr><td colspan="10"><div class="empty">אין מוצרים</div></td></tr>';
   _prodUpdateBulkBar();
+  // שורת סיכום
+  const sumBar = document.getElementById('prod-summary-bar');
+  if (sumBar) {
+    const totalStock = list.reduce((s,p) => s + currentStock(p.id), 0);
+    const zeroCount = list.filter(p => currentStock(p.id) === 0).length;
+    sumBar.style.display = (catF || subcatF) ? 'block' : 'none';
+    sumBar.innerHTML = 'מציג <strong>' + list.length + '</strong> מוצרים | סה"כ מלאי: <strong>' + totalStock.toLocaleString('he-IL') + '</strong> יח\' | ללא מלאי: <strong style="color:var(--err)">' + zeroCount + '</strong>';
+  }
 }
 
 function prodOnCheck(id, checked) {
@@ -2408,7 +2471,7 @@ async function cntBulkDelete() {
     await sb('counts?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
   }
   counts = counts.filter(c => !ids.includes(c.id));
-  renderCounts(); renderDashboard();
+  invalidateSubcatCache(); renderCounts(); renderDashboard();
 }
 async function cntBulkUpdateDate() {
   const ids = cntGetSelected();
@@ -2420,7 +2483,7 @@ async function cntBulkUpdateDate() {
     const idx = counts.findIndex(c => c.id === id);
     if (idx >= 0) counts[idx] = { ...counts[idx], date: newDate };
   }
-  renderCounts(); renderDashboard();
+  invalidateSubcatCache(); renderCounts(); renderDashboard();
 }
 async function cntBulkUpdateQty() {
   const ids = cntGetSelected();
@@ -2433,7 +2496,7 @@ async function cntBulkUpdateQty() {
     const idx = counts.findIndex(c => c.id === id);
     if (idx >= 0) counts[idx] = { ...counts[idx], count };
   }
-  renderCounts(); renderDashboard();
+  invalidateSubcatCache(); renderCounts(); renderDashboard();
 }
 
 function openCountModal(id) {
@@ -2515,7 +2578,7 @@ async function saveCount() {
       const rows = await sb('counts', { method: 'POST', body: data });
       counts.unshift(rows[0]);
     }
-    closeModal('modal-count'); renderCounts(); renderDashboard();
+    invalidateSubcatCache(); closeModal('modal-count'); renderCounts(); renderDashboard();
   } catch(e) { alert('שגיאה: ' + e.message); }
 }
 
@@ -2523,13 +2586,16 @@ async function deleteCount(id) {
   if (!confirm('למחוק ספירה זו?')) return;
   await sb('counts?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
   counts = counts.filter(c => c.id !== id);
-  renderCounts(); renderDashboard();
+  invalidateSubcatCache(); renderCounts(); renderDashboard();
 }
 
 // ══════════════════════════════════════════
 //  REPORTS
 // ══════════════════════════════════════════
-let _rpView = 'table'; // 'table' | 'movements'
+let _rpView = 'table';
+let _rpOpenDate = null;
+let _rpCloseDate = null;
+let _rpSelectedDates = new Set();
 
 function toggleRpView() {
   _rpView = _rpView === 'table' ? 'movements' : 'table';
@@ -2538,40 +2604,164 @@ function toggleRpView() {
   document.getElementById('rp-movements').style.display = _rpView === 'movements' ? '' : 'none';
 }
 
+function rpNextDay(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00');
+  d.setDate(d.getDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+function rpCatChanged() {
+  const catF = document.getElementById('rp-cat').value;
+  const subSel = document.getElementById('rp-subcat');
+  _rpOpenDate = null; _rpCloseDate = null; _rpSelectedDates.clear();
+  if (subSel) {
+    const subs = catF ? subcategories.filter(s => s.category_id === catF) : subcategories;
+    subSel.innerHTML = '<option value="">כל תת-הקטגוריות</option>' + subs.map(s => '<option value="' + s.id + '">' + esc(s.name) + '</option>').join('');
+  }
+  const tipEl = document.getElementById('rp-tip');
+  if (tipEl) tipEl.style.display = catF ? '' : 'none';
+  rpBuildDateTable();
+}
+
+function rpSubcatChanged() {
+  _rpOpenDate = null; _rpCloseDate = null; _rpSelectedDates.clear();
+  const tipEl = document.getElementById('rp-tip');
+  if (tipEl) tipEl.style.display = document.getElementById('rp-subcat')?.value ? 'none' : '';
+  rpBuildDateTable();
+}
+
+function rpGetCountDates(catF, subcatF) {
+  const matchProds = products.filter(p =>
+    (!catF || p.category_id === catF) && (!subcatF || p.subcategory_id === subcatF)
+  );
+  const prodIds = new Set(matchProds.map(p => p.id));
+  const dateMap = {};
+  counts.forEach(c => {
+    if (!prodIds.has(c.product_id)) return;
+    if (!dateMap[c.date]) dateMap[c.date] = { subcats: new Set(), products: new Set() };
+    dateMap[c.date].products.add(c.product_id);
+    const prod = products.find(p => p.id === c.product_id);
+    if (prod?.subcategory_id) dateMap[c.date].subcats.add(prod.subcategory_id);
+  });
+  return Object.entries(dateMap).map(([date, info]) => ({
+    date, productsCount: info.products.size,
+    subcatIds: [...info.subcats],
+    subcatNames: [...info.subcats].map(id => getSubcat(id)?.name || '?')
+  })).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function rpBuildDateTable() {
+  const catF = document.getElementById('rp-cat').value;
+  const subcatF = document.getElementById('rp-subcat')?.value || '';
+  const area = document.getElementById('rp-dates-area');
+  const warnEl = document.getElementById('rp-subcat-warn');
+  ['rp-view-toggle','rp-export-btn','rp-print-btn'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
+  document.getElementById('rp-date-heb').innerHTML = '';
+  document.getElementById('rp-insight').innerHTML = '';
+  document.getElementById('rp-summary').innerHTML = '';
+  document.getElementById('rp-table').innerHTML = '';
+  document.getElementById('rp-movements').innerHTML = '';
+
+  if (!catF) {
+    area.innerHTML = '<div class="empty" style="margin:20px 0">בחר קטגוריה כדי להציג תאריכי ספירה</div>';
+    if (warnEl) warnEl.style.display = 'none';
+    return;
+  }
+  const dateRows = rpGetCountDates(catF, subcatF);
+  if (!dateRows.length) {
+    area.innerHTML = '<div class="empty" style="margin:20px 0">לא נמצאו ספירות מלאי עבור הסינון הנבחר</div>';
+    if (warnEl) warnEl.style.display = 'none';
+    return;
+  }
+  if (!subcatF && warnEl) {
+    const allSubcats = subcategories.filter(s => s.category_id === catF);
+    const subcatDateSets = {};
+    allSubcats.forEach(s => { subcatDateSets[s.id] = new Set(); });
+    dateRows.forEach(d => { d.subcatIds.forEach(scId => { if (subcatDateSets[scId]) subcatDateSets[scId].add(d.date); }); });
+    const allDates = new Set(dateRows.map(d => d.date));
+    const mixed = allSubcats.filter(s => { const sd = subcatDateSets[s.id]; return sd && sd.size > 0 && sd.size < allDates.size; });
+    if (mixed.length) {
+      warnEl.style.display = '';
+      warnEl.innerHTML = '<strong>שים לב:</strong> לתתי-קטגוריה ' + mixed.map(s => '<strong>' + esc(s.name) + '</strong>').join(', ') + ' בוצעו ספירות בתאריכים שונים. מומלץ לסנן גם לפי תת-קטגוריה.';
+    } else warnEl.style.display = 'none';
+  } else if (warnEl) warnEl.style.display = 'none';
+
+  area.innerHTML = '<div style="font-weight:600;font-size:.88rem;margin-bottom:8px;color:var(--fg1)">בחר 2 תאריכי ספירה (פתיחה וסגירה):</div>' +
+    '<div class="card"><div class="tbl-wrap"><table><thead><tr>' +
+    '<th style="width:40px"></th><th>תאריך</th><th>תאריך עברי</th><th style="text-align:center">מוצרים שנספרו</th>' +
+    (!subcatF ? '<th>תתי-קטגוריות</th>' : '') +
+    '</tr></thead><tbody>' +
+    dateRows.map(d => {
+      const sel = _rpSelectedDates.has(d.date);
+      return '<tr style="cursor:pointer;' + (sel ? 'background:var(--accent-lt);font-weight:600' : '') + '" onclick="rpPickDate(\'' + d.date + '\')">' +
+        '<td style="text-align:center;font-size:1.1rem">' + (sel ? '✅' : '⬜') + '</td>' +
+        '<td style="white-space:nowrap">' + fmtDate(d.date) + '</td>' +
+        '<td style="font-size:.82rem;color:var(--fg3);white-space:nowrap">' + (fmtHebrewDate(d.date) || '') + '</td>' +
+        '<td style="text-align:center;font-weight:600">' + d.productsCount + '</td>' +
+        (!subcatF ? '<td style="font-size:.78rem;color:var(--fg3)">' + d.subcatNames.join(', ') + '</td>' : '') + '</tr>';
+    }).join('') +
+    '</tbody></table></div></div>' +
+    '<div id="rp-selected-info" style="margin-top:8px;font-size:.84rem;color:var(--fg2)"></div>';
+  rpUpdateSelectedInfo();
+}
+
+function rpPickDate(date) {
+  if (_rpSelectedDates.has(date)) { _rpSelectedDates.delete(date); }
+  else {
+    if (_rpSelectedDates.size >= 2) { const s = [..._rpSelectedDates].sort(); _rpSelectedDates.delete(s[0]); }
+    _rpSelectedDates.add(date);
+  }
+  if (_rpSelectedDates.size === 2) {
+    const s = [..._rpSelectedDates].sort();
+    _rpOpenDate = s[0]; _rpCloseDate = s[1];
+  } else { _rpOpenDate = null; _rpCloseDate = null; }
+  rpBuildDateTable();
+  if (_rpSelectedDates.size === 2) renderReport();
+}
+
+function rpUpdateSelectedInfo() {
+  const el = document.getElementById('rp-selected-info');
+  if (!el) return;
+  if (_rpSelectedDates.size === 0) el.innerHTML = '<span style="color:var(--fg3)">לחץ על שורה בטבלה כדי לבחור תאריך</span>';
+  else if (_rpSelectedDates.size === 1) {
+    const d = [..._rpSelectedDates][0];
+    el.innerHTML = '✅ נבחר: <strong>' + fmtDate(d) + '</strong> — <span style="color:var(--accent)">בחר תאריך נוסף</span>';
+  } else {
+    const s = [..._rpSelectedDates].sort();
+    el.innerHTML = '✅ פתיחה: <strong>' + fmtDate(s[0]) + '</strong> &nbsp;|&nbsp; ✅ סגירה: <strong>' + fmtDate(s[1]) + '</strong>';
+  }
+}
+
 function renderReport() {
-  const from = document.getElementById('rp-from').value;
-  const to   = document.getElementById('rp-to').value;
   const catSel = document.getElementById('rp-cat');
   const catF = catSel.value;
   const subcatSel = document.getElementById('rp-subcat');
   const subcatF = subcatSel?.value || '';
 
-  // עדכן dropdown קטגוריות
   const cur = catSel.value;
-  catSel.innerHTML = '<option value="">כל הקטגוריות</option>' + categories.map(c => '<option value="' + c.id + '"' + (c.id===cur?' selected':'') + '>' + esc(c.name) + '</option>').join('');
+  catSel.innerHTML = '<option value="">-- בחר קטגוריה --</option>' + categories.map(c => '<option value="' + c.id + '"' + (c.id===cur?' selected':'') + '>' + esc(c.name) + '</option>').join('');
   catSel.value = cur;
 
-  // עדכן dropdown תת-קטגוריות לפי קטגוריה נבחרת
   if (subcatSel) {
     const subcurVal = subcatSel.value;
     const relevantSubs = catF ? subcategories.filter(s => s.category_id === catF) : subcategories;
     subcatSel.innerHTML = '<option value="">כל תת-הקטגוריות</option>' + relevantSubs.map(s => '<option value="' + s.id + '"' + (s.id===subcurVal?' selected':'') + '>' + esc(s.name) + '</option>').join('');
   }
 
-  // תאריכים עבריים
-  const hebFrom = from ? fmtHebrewDate(from) : '';
-  const hebTo   = to   ? fmtHebrewDate(to)   : '';
-  const hebEl = document.getElementById('rp-date-heb');
-  if (from && to && hebEl) {
-    hebEl.innerHTML = '📅 ' + fmtDate(from) + (hebFrom?' <span style="color:var(--fg3);font-size:.85em">' + hebFrom + '</span>':'') + ' — ' + fmtDate(to) + (hebTo?' <span style="color:var(--fg3);font-size:.85em">' + hebTo + '</span>':'');
-  } else if (hebEl) hebEl.innerHTML = '';
+  if (!_rpOpenDate || !_rpCloseDate) { rpBuildDateTable(); return; }
 
-  if (!from || !to) {
-    document.getElementById('rp-summary').innerHTML = '';
-    document.getElementById('rp-table').innerHTML = '<div class="empty">בחר טווח תאריכים להצגת הדוח</div>';
-    document.getElementById('rp-movements').innerHTML = '';
-    if (document.getElementById('rp-insight')) document.getElementById('rp-insight').innerHTML = '';
-    return;
+  const from = rpNextDay(_rpOpenDate);
+  const to = _rpCloseDate;
+  const displayFrom = _rpOpenDate;
+  const displayTo = _rpCloseDate;
+
+  ['rp-view-toggle','rp-export-btn','rp-print-btn'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = ''; });
+
+  const hebFrom = fmtHebrewDate(displayFrom);
+  const hebTo = fmtHebrewDate(displayTo);
+  const hebEl = document.getElementById('rp-date-heb');
+  if (hebEl) {
+    hebEl.innerHTML = '📅 ' + fmtDate(displayFrom) + (hebFrom ? ' <span style="color:var(--fg3);font-size:.85em">' + hebFrom + '</span>' : '') + ' — ' + fmtDate(displayTo) + (hebTo ? ' <span style="color:var(--fg3);font-size:.85em">' + hebTo + '</span>' : '');
   }
 
   const list = products.filter(p =>
@@ -2630,10 +2820,10 @@ function renderReport() {
   renderRpTable();
 
   // שמור נתונים לייצוא
-  window._rpExportData = { rows, tO, tA, tC, tS, tP, from, to };
+  window._rpExportData = { rows, tO, tA, tC, tS, tP, from: displayFrom, to: displayTo };
 
   // תצוגת תנועות — היסטוריית אספקה+ספירות בתקופה לפי קטגוריה
-  renderRpMovements(from, to, catF, subcatF);
+  renderRpMovements(displayFrom, displayTo, catF, subcatF);
 
   // הצג/הסתר לפי view
   document.getElementById('rp-table').style.display = _rpView === 'table' ? '' : 'none';
@@ -2805,7 +2995,7 @@ function renderRpMovements(from, to, catF, subcatF) {
 // ══════════════════════════════════════════
 function exportReportExcel() {
   const d = window._rpExportData;
-  if (!d || !d.rows || !d.rows.length) { alert('אין נתונים לייצוא — בחר טווח תאריכים תחילה'); return; }
+  if (!d || !d.rows || !d.rows.length) { alert('אין נתונים לייצוא — בחר קטגוריה ותאריכי ספירה תחילה'); return; }
   const from = d.from, to = d.to;
   const catName = document.getElementById('rp-cat').options[document.getElementById('rp-cat').selectedIndex]?.text || 'כל הקטגוריות';
   const subcatName = document.getElementById('rp-subcat')?.options[document.getElementById('rp-subcat')?.selectedIndex]?.text || '';
@@ -2892,7 +3082,7 @@ function exportTableExcel(type) {
 
 function printReport() {
   const d = window._rpExportData;
-  if (!d || !d.rows || !d.rows.length) { alert('אין נתונים להדפסה — בחר טווח תאריכים תחילה'); return; }
+  if (!d || !d.rows || !d.rows.length) { alert('אין נתונים להדפסה — בחר קטגוריה ותאריכי ספירה תחילה'); return; }
   const from = d.from, to = d.to;
   const catName = document.getElementById('rp-cat').options[document.getElementById('rp-cat').selectedIndex]?.text || 'כל הקטגוריות';
   const rows = d.rows;
