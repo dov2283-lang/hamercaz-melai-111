@@ -2181,21 +2181,16 @@ function _getUniqueProductNames(catVal, subcatVal) {
 function _matchProductByDetails(baseProductId, detailsObj) {
   const base = getProduct(baseProductId);
   if (!base) return null;
-  // נרמול: מיון מפתחות + השוואת ערכים כ-string
-  const normalize = (d) => {
-    if (!d || typeof d !== 'object') return '{}';
-    const sorted = {};
-    Object.keys(d).sort().forEach(k => { if (d[k] !== '' && d[k] !== null && d[k] !== undefined) sorted[k] = String(d[k]); });
-    return JSON.stringify(sorted);
-  };
-  const targetNorm = normalize(detailsObj);
-  // חפש בין כל המוצרים עם אותו שם וקטגוריה
-  return products.find(p =>
-    p.name === base.name &&
-    p.category_id === base.category_id &&
-    (p.subcategory_id||'') === (base.subcategory_id||'') &&
-    normalize(p.details) === targetNorm
-  ) || null;
+  const formKeys = Object.keys(detailsObj).filter(k => detailsObj[k] !== '' && detailsObj[k] !== null && detailsObj[k] !== undefined);
+  if (!formKeys.length) return null;
+  // חפש מוצר שבו כל שדות הטופס תואמים (שדות נוספים במוצר מתעלמים)
+  return products.find(p => {
+    if (p.name !== base.name) return false;
+    if (p.category_id !== base.category_id) return false;
+    if ((p.subcategory_id||'') !== (base.subcategory_id||'')) return false;
+    if (!p.details || typeof p.details !== 'object') return false;
+    return formKeys.every(k => String(p.details[k]||'') === String(detailsObj[k]));
+  }) || null;
 }
 
 // ממלא את תפריט הבחירה הבסיסי (שמות ייחודיים)
@@ -2420,8 +2415,13 @@ async function saveSupply(mode) {
     const val = el.value.trim();
     if (val !== '') supDetails[key] = el.type === 'number' ? (parseFloat(val) || val) : val;
   });
-  const resolvedProdId = document.getElementById('sup-product').value ||
-    document.getElementById('sup-product-base').value || null;
+  let resolvedProdId = document.getElementById('sup-product').value || '';
+  const baseProdId = document.getElementById('sup-product-base').value || '';
+  if (!resolvedProdId && baseProdId && Object.keys(supDetails).length) {
+    const retry = _matchProductByDetails(baseProdId, supDetails);
+    if (retry) resolvedProdId = retry.id;
+  }
+  if (!resolvedProdId) resolvedProdId = baseProdId || null;
   const data = {
     owner_id: orgOwnerId(),
     date: document.getElementById('sup-date').value,
@@ -2710,8 +2710,13 @@ async function saveCount(mode) {
     const val = el.value.trim();
     if (val !== '') cntDetails[key] = el.type === 'number' ? (parseFloat(val) || val) : val;
   });
-  const resolvedCntProdId = document.getElementById('cnt-product').value ||
-    document.getElementById('cnt-product-base').value || null;
+  let resolvedCntProdId = document.getElementById('cnt-product').value || '';
+  const cntBaseProdId = document.getElementById('cnt-product-base').value || '';
+  if (!resolvedCntProdId && cntBaseProdId && Object.keys(cntDetails).length) {
+    const retry = _matchProductByDetails(cntBaseProdId, cntDetails);
+    if (retry) resolvedCntProdId = retry.id;
+  }
+  if (!resolvedCntProdId) resolvedCntProdId = cntBaseProdId || null;
   const data = {
     owner_id: orgOwnerId(),
     date: document.getElementById('cnt-date').value,
