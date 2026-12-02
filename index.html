@@ -1004,6 +1004,19 @@ async function sb(path, opts = {}) {
   if (res.status === 204) return null;
   return res.json();
 }
+async function sbAll(path) {
+  const pageSize = 1000;
+  let all = [], offset = 0;
+  while (true) {
+    const sep = path.includes('?') ? '&' : '?';
+    const rows = await sb(path + sep + 'limit=' + pageSize + '&offset=' + offset);
+    if (!Array.isArray(rows)) return rows;
+    all = all.concat(rows);
+    if (rows.length < pageSize) break;
+    offset += pageSize;
+  }
+  return all;
+}
 
 async function sbAuth(action, body) {
   const res = await fetch(SUPABASE_URL + '/auth/v1/' + action, {
@@ -1149,9 +1162,9 @@ async function loadAll() {
     sb('categories?order=order.asc,name.asc'),
     sb('subcategories?order=order.asc,name.asc'),
     sb('suppliers?order=name.asc'),
-    sb('products?order=name.asc'),
-    sb('supply?order=date.desc'),
-    sb('counts?order=date.desc')
+    sbAll('products?order=name.asc'),
+    sbAll('supply?order=date.desc'),
+    sbAll('counts?order=date.desc')
   ]);
   // Apply allowed_categories filter for restricted users (client-side, after RLS fetch)
   const allowedCats = currentDbUser?.allowed_categories;
@@ -4808,12 +4821,76 @@ function importRowSubcatChange(ri, subcatId) {
   row._import_subcat_override = subcatId;
 }
 
+// ══ דיאלוג ולידציה לפני ייבוא ══
+function importShowValidationDialog(html) {
+  return new Promise(resolve => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:10001;display:flex;align-items:center;justify-content:center';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff;border-radius:12px;padding:20px;max-width:600px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,.2)';
+    box.innerHTML = html +
+      '<div style="display:flex;gap:10px;justify-content:center;margin-top:16px">' +
+      '<button id="import-val-cancel" style="padding:8px 24px;border:1px solid #ccc;border-radius:6px;background:#f8f9fa;cursor:pointer;font-size:.9rem">ביטול — חזור לתצוגה מקדימה</button>' +
+      '<button id="import-val-ok" style="padding:8px 24px;border:none;border-radius:6px;background:#dc3545;color:#fff;cursor:pointer;font-weight:700;font-size:.9rem">המשך בייבוא</button>' +
+      '</div>';
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    document.getElementById('import-val-ok').onclick = () => { overlay.remove(); resolve(true); };
+    document.getElementById('import-val-cancel').onclick = () => { overlay.remove(); resolve(false); };
+    overlay.onclick = e => { if (e.target===overlay) { overlay.remove(); resolve(false); } };
+  });
+}
+
 // ══ ייבוא בפועל ══
 async function importConfirm() {
-  const rows = _importPreviewRows.filter(r=>r._include&&!r._errors.length);
+  const allSelected = _importPreviewRows.filter(r=>r._include);
+  if (!allSelected.length) { alert('אין שורות מסומנות לייבוא'); return; }
+
+  // ── שער ולידציה: בדיקת שלמות נתונים לפני ייבוא ──
+  const withErrors = allSelected.filter(r=>r._errors.length);
+  const noProductName = allSelected.filter(r=>!r._product_id && !r._new_product && !r._product_raw?.trim());
+  const unmatched = allSelected.filter(r=>!r._product_id && !r._new_product && r._product_raw?.trim());
+  const newNoName = allSelected.filter(r=>r._new_product && !r._product_raw?.trim());
+  const noDate = allSelected.filter(r=>!r.date);
+  const noCnt = _importMode==='counts' ? allSelected.filter(r=>!r._errors.length && (r.count===undefined||r.count===null||r.count==='')) : [];
+
+  const issues = [];
+  if (noProductName.length) issues.push({icon:'🚫', text:`${noProductName.length} שורות ללא שם מוצר כלל — לא ייובאו`, rows:noProductName});
+  if (newNoName.length) issues.push({icon:'🚫', text:`${newNoName.length} מוצרים חדשים ללא שם — לא ייווצרו`, rows:newNoName});
+  if (unmatched.length) issues.push({icon:'⚠️', text:`${unmatched.length} שורות עם מוצר לא מזוהה — לא ייובאו`, rows:unmatched});
+  if (noDate.length) issues.push({icon:'⚠️', text:`${noDate.length} שורות ללא תאריך — לא ייובאו`, rows:noDate});
+  if (noCnt.length) issues.push({icon:'⚠️', text:`${noCnt.length} שורות ללא כמות ספירה`, rows:noCnt});
+
+  if (issues.length) {
+    const totalBad = withErrors.length;
+    const totalGood = allSelected.length - totalBad;
+    let html = '<div style="direction:rtl;text-align:right;max-height:400px;overflow-y:auto">';
+    html += '<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:12px;margin-bottom:12px">';
+    html += '<div style="font-weight:700;font-size:1rem;margin-bottom:8px">⚠️ זוהו בעיות בנתוני הייבוא</div>';
+    html += `<div style="margin-bottom:6px">מתוך <strong>${allSelected.length}</strong> שורות מסומנות: <span style="color:#28a745">${totalGood} תקינות</span> · <span style="color:#dc3545">${totalBad} בעייתיות</span></div>`;
+    html += '</div>';
+    issues.forEach(iss => {
+      html += `<div style="margin-bottom:10px"><div style="font-weight:600;margin-bottom:4px">${iss.icon} ${iss.text}</div>`;
+      html += '<div style="font-size:.82rem;background:#f8f9fa;border-radius:6px;padding:6px 8px;max-height:120px;overflow-y:auto">';
+      iss.rows.slice(0,15).forEach((r,i) => {
+        const name = r._product_raw?.trim() || '(ללא שם)';
+        const det = r._details && Object.keys(r._details).length ? Object.entries(r._details).map(([k,v])=>k+': '+v).join(', ') : '';
+        html += `<div style="padding:2px 0;border-bottom:1px solid #eee">שורה ${r._idx+1}: <strong>${esc(name)}</strong>${det?' — '+esc(det):''} ${r.date?'('+r.date+')':''}</div>`;
+      });
+      if (iss.rows.length>15) html += `<div style="color:#6c757d;padding-top:4px">ועוד ${iss.rows.length-15} שורות...</div>`;
+      html += '</div></div>';
+    });
+    html += `<div style="margin-top:12px;font-weight:600">שורות בעייתיות לא ייובאו. להמשיך בייבוא ${totalGood} השורות התקינות?</div>`;
+    html += '</div>';
+
+    const confirmed = await importShowValidationDialog(html);
+    if (!confirmed) return;
+  }
+
+  const rows = allSelected.filter(r=>!r._errors.length);
   if (!rows.length) { alert('אין שורות תקינות לייבוא'); return; }
 
-  // בדיקה: כל מוצר חדש צריך קטגוריה — מ-override בשורה, מנתוני העמודה, או מברירת מחדל
+  // בדיקה: כל מוצר חדש צריך קטגוריה
   const newProdRows = rows.filter(r=>r._new_product);
   const defaultCat = _importNewProductCatId;
   const defaultSubcat = _importNewProductSubcatId;
