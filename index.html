@@ -409,9 +409,8 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <select id="sup-subcat-filter" onchange="renderSupply()">
           <option value="">כל תתי-הקטגוריות</option>
         </select>
+        <select id="sup-date-filter" onchange="renderSupply()"><option value="">כל התאריכים</option></select>
         <input id="sup-search" placeholder="חיפוש..." oninput="renderSupply()">
-        <input type="date" id="sup-from" onchange="renderSupply()">
-        <input type="date" id="sup-to" onchange="renderSupply()">
         <button class="btn-sm" onclick="exportTableExcel('supply')" title="ייצוא לאקסל">📥 ייצוא</button>
         <button class="btn-sm" onclick="openImportModal('supply')" title="ייבוא מאקסל">📤 ייבוא</button>
         <button class="btn-sm btn-primary" onclick="openSupplyModal()">+ אספקה חדשה</button>
@@ -425,6 +424,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <button class="btn-sm btn-danger" onclick="supBulkDelete()">🗑️ מחק נבחרים</button>
         <button class="btn-sm" onclick="supClearSelection()" style="margin-right:auto">✕ בטל בחירה</button>
       </div>
+      <div id="sup-summary" style="font-size:.84rem;font-weight:600;color:var(--fg2);margin-bottom:6px"></div>
       <div class="card"><div class="tbl-wrap">
         <table>
           <thead><tr>
@@ -458,6 +458,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <button class="btn-sm btn-danger" onclick="cntBulkDelete()">🗑️ מחק נבחרים</button>
         <button class="btn-sm" onclick="cntClearSelection()" style="margin-right:auto">✕ בטל בחירה</button>
       </div>
+      <div id="cnt-summary" style="font-size:.84rem;font-weight:600;color:var(--fg2);margin-bottom:6px"></div>
       <div class="card"><div class="tbl-wrap">
         <table>
           <thead><tr>
@@ -2042,18 +2043,27 @@ function supCatFilterChanged() {
 }
 function renderSupply() {
   const q = (document.getElementById('sup-search')?.value||'').toLowerCase();
-  const from = document.getElementById('sup-from')?.value||'';
-  const to = document.getElementById('sup-to')?.value||'';
   const filterCat = document.getElementById('sup-cat-filter')?.value||'';
   const filterSubcat = document.getElementById('sup-subcat-filter')?.value||'';
-  let list = supply.filter(s => {
-    if (from && s.date < from) return false;
-    if (to && s.date > to) return false;
-    if (filterCat || filterSubcat) {
+  let filtered = supply;
+  if (filterCat || filterSubcat) {
+    filtered = supply.filter(s => {
       const p = getProduct(s.product_id);
       if (filterCat && p?.category_id !== filterCat) return false;
       if (filterSubcat && p?.subcategory_id !== filterSubcat) return false;
-    }
+      return true;
+    });
+  }
+  const dates = [...new Set(filtered.map(s => s.date))].sort().reverse();
+  const sel = document.getElementById('sup-date-filter');
+  if (sel) {
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">כל התאריכים</option>' + dates.map(d => '<option value="' + d + '"' + (d===cur?' selected':'') + '>' + fmtDate(d) + '</option>').join('');
+    if (cur && !dates.includes(cur)) sel.value = '';
+  }
+  const df = sel?.value||'';
+  let list = filtered.filter(s => {
+    if (df && s.date !== df) return false;
     if (q) {
       const p = getProduct(s.product_id);
       const v = getVendor(s.supplier_id);
@@ -2061,6 +2071,9 @@ function renderSupply() {
     }
     return true;
   });
+  const totalQty = list.reduce((sum, s) => sum + (Number(s.qty)||0), 0);
+  const supSummary = document.getElementById('sup-summary');
+  if (supSummary) supSummary.textContent = 'מוצג: ' + list.length + ' שורות | סה"כ כמות: ' + totalQty;
   const checkAll = document.getElementById('sup-check-all');
   if (checkAll) checkAll.checked = false;
   document.getElementById('sup-bulk-bar').style.display = 'none';
@@ -2471,6 +2484,9 @@ function renderCounts() {
   if (cur && !dates.includes(cur)) sel.value = '';
   const df = sel.value;
   let list = filtered.filter(c => !df || c.date === df);
+  const totalQty = list.reduce((sum, c) => sum + (Number(c.count)||0), 0);
+  const cntSummary = document.getElementById('cnt-summary');
+  if (cntSummary) cntSummary.textContent = 'מוצג: ' + list.length + ' שורות | סה"כ כמות: ' + totalQty;
   const cntCheckAll = document.getElementById('cnt-check-all');
   if (cntCheckAll) cntCheckAll.checked = false;
   document.getElementById('cnt-bulk-bar').style.display = 'none';
