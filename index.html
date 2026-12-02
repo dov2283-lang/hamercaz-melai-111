@@ -421,6 +421,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <span id="sup-bulk-count" style="font-size:.84rem;font-weight:700;color:var(--accent)"></span>
         <button class="btn-sm" onclick="supBulkUpdateDate()">📅 עדכן תאריך</button>
         <button class="btn-sm" onclick="supBulkUpdateQty()">🔢 עדכן כמות</button>
+        <button class="btn-sm" style="background:#e8f5e9;border-color:#4caf50;color:#2e7d32" onclick="supBulkMoveToCounts()">↔ העבר לספירות</button>
         <button class="btn-sm btn-danger" onclick="supBulkDelete()">🗑️ מחק נבחרים</button>
         <button class="btn-sm" onclick="supClearSelection()" style="margin-right:auto">✕ בטל בחירה</button>
       </div>
@@ -441,6 +442,8 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <div class="section-title" style="margin:0">ספירות מלאי</div>
         <button class="fbar-toggle" onclick="this.parentElement.classList.toggle('collapsed')">🔍 פילטרים</button>
         <div style="flex:1"></div>
+        <select id="cnt-cat-filter" onchange="cntCatFilterChanged();renderCounts()"><option value="">כל הקטגוריות</option></select>
+        <select id="cnt-subcat-filter" onchange="renderCounts()"><option value="">כל תתי-הקטגוריות</option></select>
         <select id="cnt-date-filter" onchange="renderCounts()"><option value="">כל התאריכים</option></select>
         <button class="btn-sm" onclick="exportTableExcel('counts')" title="ייצוא לאקסל">📥 ייצוא</button>
         <button class="btn-sm" onclick="openImportModal('counts')" title="ייבוא מאקסל">📤 ייבוא</button>
@@ -451,6 +454,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <span id="cnt-bulk-count" style="font-size:.84rem;font-weight:700;color:var(--accent)"></span>
         <button class="btn-sm" onclick="cntBulkUpdateDate()">📅 עדכן תאריך</button>
         <button class="btn-sm" onclick="cntBulkUpdateQty()">🔢 עדכן כמות</button>
+        <button class="btn-sm" style="background:#e8f5e9;border-color:#4caf50;color:#2e7d32" onclick="cntBulkMoveToSupply()">↔ העבר לאספקות</button>
         <button class="btn-sm btn-danger" onclick="cntBulkDelete()">🗑️ מחק נבחרים</button>
         <button class="btn-sm" onclick="cntClearSelection()" style="margin-right:auto">✕ בטל בחירה</button>
       </div>
@@ -1354,7 +1358,7 @@ function showTab(name) {
   if (name === 'dashboard') renderDashboard();
   else if (name === 'products') renderProducts();
   else if (name === 'supply') { supPopulateFilters(); renderSupply(); }
-  else if (name === 'counts') renderCounts();
+  else if (name === 'counts') { cntPopulateFilters(); renderCounts(); }
   else if (name === 'reports') renderReport();
   else if (name === 'categories') renderCategories();
   else if (name === 'suppliers') renderSuppliers();
@@ -2429,15 +2433,44 @@ async function deleteSupply(id) {
 // ══════════════════════════════════════════
 //  COUNTS
 // ══════════════════════════════════════════
+function cntPopulateFilters() {
+  const catSel = document.getElementById('cnt-cat-filter');
+  if (!catSel) return;
+  const curCat = catSel.value;
+  catSel.innerHTML = '<option value="">כל הקטגוריות</option>' +
+    categories.map(c=>`<option value="${c.id}" ${c.id===curCat?'selected':''}>${esc(c.name)}</option>`).join('');
+  cntCatFilterChanged();
+}
+function cntCatFilterChanged() {
+  const catSel = document.getElementById('cnt-cat-filter');
+  const subcatSel = document.getElementById('cnt-subcat-filter');
+  if (!subcatSel) return;
+  const catId = catSel?.value||'';
+  const curSub = subcatSel.value;
+  const subs = catId ? subcategories.filter(s=>s.category_id===catId) : subcategories;
+  subcatSel.innerHTML = '<option value="">כל תתי-הקטגוריות</option>' +
+    subs.map(s=>`<option value="${s.id}" ${s.id===curSub?'selected':''}>${esc(s.name)}</option>`).join('');
+}
 function renderCounts() {
-  const dateF = document.getElementById('cnt-date-filter')?.value||'';
-  const dates = [...new Set(counts.map(c => c.date))].sort().reverse();
+  const filterCat = document.getElementById('cnt-cat-filter')?.value||'';
+  const filterSubcat = document.getElementById('cnt-subcat-filter')?.value||'';
+  // filter by cat/subcat first to build date list
+  let filtered = counts;
+  if (filterCat || filterSubcat) {
+    filtered = counts.filter(c => {
+      const p = getProduct(c.product_id);
+      if (filterCat && p?.category_id !== filterCat) return false;
+      if (filterSubcat && p?.subcategory_id !== filterSubcat) return false;
+      return true;
+    });
+  }
+  const dates = [...new Set(filtered.map(c => c.date))].sort().reverse();
   const sel = document.getElementById('cnt-date-filter');
   const cur = sel.value;
   sel.innerHTML = '<option value="">כל התאריכים</option>' + dates.map(d => '<option value="' + d + '"' + (d===cur?' selected':'') + '>' + fmtDate(d) + '</option>').join('');
   if (cur && !dates.includes(cur)) sel.value = '';
   const df = sel.value;
-  let list = counts.filter(c => !df || c.date === df);
+  let list = filtered.filter(c => !df || c.date === df);
   const cntCheckAll = document.getElementById('cnt-check-all');
   if (cntCheckAll) cntCheckAll.checked = false;
   document.getElementById('cnt-bulk-bar').style.display = 'none';
@@ -2510,6 +2543,52 @@ async function cntBulkUpdateQty() {
     if (idx >= 0) counts[idx] = { ...counts[idx], count };
   }
   invalidateSubcatCache(); renderCounts(); renderDashboard();
+}
+
+// ── העברה בין ספירות לאספקות ──
+async function cntBulkMoveToSupply() {
+  const ids = cntGetSelected();
+  if (!ids.length) return;
+  if (!confirm('להעביר ' + ids.length + ' שורות מספירות לאספקות?\nהשורות ימחקו מהספירות ויווצרו כאספקות.')) return;
+  let moved = 0;
+  for (const id of ids) {
+    const c = counts.find(x => x.id === id);
+    if (!c) continue;
+    const data = { owner_id: orgOwnerId(), date: c.date, product_id: c.product_id,
+      qty: c.count || 0, price: 0, supplier_id: null, notes: c.notes || null,
+      ...(c.details && Object.keys(c.details).length ? {details: c.details} : {}) };
+    try {
+      const res = await sb('supply', {method:'POST', body: data});
+      supply.unshift(res[0]);
+      await sb('counts?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
+      counts = counts.filter(x => x.id !== id);
+      moved++;
+    } catch(e) {}
+  }
+  invalidateSubcatCache(); renderCounts(); renderSupply(); renderDashboard();
+  showToast(moved + ' שורות הועברו לאספקות', 'success');
+}
+async function supBulkMoveToCounts() {
+  const ids = supGetSelected();
+  if (!ids.length) return;
+  if (!confirm('להעביר ' + ids.length + ' שורות מאספקות לספירות?\nהשורות ימחקו מהאספקות ויווצרו כספירות.')) return;
+  let moved = 0;
+  for (const id of ids) {
+    const s = supply.find(x => x.id === id);
+    if (!s) continue;
+    const data = { owner_id: orgOwnerId(), date: s.date, product_id: s.product_id,
+      count: s.qty || 0, notes: s.notes || null,
+      ...(s.details && Object.keys(s.details).length ? {details: s.details} : {}) };
+    try {
+      const res = await sb('counts', {method:'POST', body: data});
+      counts.unshift(res[0]);
+      await sb('supply?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
+      supply = supply.filter(x => x.id !== id);
+      moved++;
+    } catch(e) {}
+  }
+  invalidateSubcatCache(); renderCounts(); renderSupply(); renderDashboard();
+  showToast(moved + ' שורות הועברו לספירות', 'success');
 }
 
 function openCountModal(id) {
