@@ -10,41 +10,48 @@
 <style>
 /* ── TOKENS ── */
 :root {
-  --bg: #f7f8fa;
+  --bg: #f4f6fb;
   --surface: #ffffff;
-  --surface2: #f0f1f5;
-  --border: #e2e4ea;
-  --fg: #1a1d2e;
-  --fg2: #4b4f68;
-  --fg3: #9398b2;
-  --accent: #3b5bdb;
+  --surface2: #f0f2f8;
+  --card: #ffffff;
+  --border: #e0e3ed;
+  --fg: #1b1f3b;
+  --fg2: #4a4e6a;
+  --fg3: #8e93b0;
+  --accent: #4361ee;
   --accent-lt: #eef1ff;
+  --accent-hover: #3a56d4;
+  --success: #2e7d32;
   --ok: #2f9e44;
-  --ok-lt: #ebfbee;
-  --err: #e03131;
-  --err-lt: #fff5f5;
+  --ok-lt: #e8f5e9;
+  --err: #d32f2f;
+  --err-lt: #ffebee;
   --warn: #e67700;
-  --warn-lt: #fff9db;
-  --r: 10px;
-  --rs: 7px;
+  --warn-lt: #fff8e1;
+  --r: 12px;
+  --rs: 8px;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,.06);
+  --shadow-md: 0 4px 16px rgba(0,0,0,.08);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,.12);
+  --transition: .2s cubic-bezier(.4,0,.2,1);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0f1117; --surface: #1a1d2e; --surface2: #252840;
-    --border: #2e3250; --fg: #e8eaf6; --fg2: #9ea6d4;
-    --fg3: #5c6494; --accent: #748ffc; --accent-lt: #1e2340;
+    --bg: #0d1017; --surface: #161a2b; --surface2: #1e2238; --card: #1a1e30;
+    --border: #2a2e48; --fg: #e4e7f5; --fg2: #9ea4c8;
+    --fg3: #5c6294; --accent: #6b8aff; --accent-lt: #1a2040; --accent-hover: #5a7bff;
     --ok: #51cf66; --ok-lt: #0d2318; --err: #ff6b6b; --err-lt: #2d0f0f;
-    --warn: #fcc419; --warn-lt: #2d2000;
+    --warn: #fcc419; --warn-lt: #2d2000; --card: #1a1e30;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0f1117; --surface: #1a1d2e; --surface2: #252840;
-  --border: #2e3250; --fg: #e8eaf6; --fg2: #9ea6d4;
-  --fg3: #5c6494; --accent: #748ffc; --accent-lt: #1e2340;
+  --bg: #0d1017; --surface: #161a2b; --surface2: #1e2238; --card: #1a1e30;
+  --border: #2a2e48; --fg: #e4e7f5; --fg2: #9ea4c8;
+  --fg3: #5c6294; --accent: #6b8aff; --accent-lt: #1a2040; --accent-hover: #5a7bff;
   --ok: #51cf66; --ok-lt: #0d2318; --err: #ff6b6b; --err-lt: #2d0f0f;
-  --warn: #fcc419; --warn-lt: #2d2000;
+  --warn: #fcc419; --warn-lt: #2d2000; --card: #1a1e30;
   color-scheme: dark;
 }
 
@@ -55,6 +62,8 @@ body {
   padding-left: max(0px, env(safe-area-inset-left,0px));
   padding-right: max(0px, env(safe-area-inset-right,0px));
   font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* ── AUTH SCREEN ── */
@@ -63,9 +72,9 @@ body {
   min-height: 100vh; padding: 24px;
 }
 .auth-card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 16px; padding: 40px 36px; width: 100%; max-width: 400px;
-  box-shadow: 0 8px 32px rgba(0,0,0,.08);
+  background: var(--card, var(--surface)); border: 1px solid var(--border);
+  border-radius: 20px; padding: 44px 40px; width: 100%; max-width: 420px;
+  box-shadow: var(--shadow-lg);
   text-align: center;
 }
 .auth-logo { font-size: 2.4rem; font-weight: 800; color: var(--accent); margin-bottom: 4px; }
@@ -89,32 +98,36 @@ body {
 /* ── MAIN LAYOUT ── */
 #app { display: none; height: 100%; flex-direction: column; }
 .top-bar {
-  display: flex; align-items: center; gap: 10px;
-  padding: 0 max(16px, env(safe-area-inset-left,0px)) 0 max(16px, env(safe-area-inset-right,0px));
-  height: 52px; background: linear-gradient(135deg, var(--surface) 60%, var(--accent-lt) 100%); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 12px;
+  padding: 0 max(18px, env(safe-area-inset-left,0px)) 0 max(18px, env(safe-area-inset-right,0px));
+  height: 56px; background: linear-gradient(135deg, var(--surface) 50%, var(--accent-lt) 100%); border-bottom: 1px solid var(--border);
   position: sticky; top: env(safe-area-inset-top,0px); z-index: 10;
-  flex-shrink: 0;
+  flex-shrink: 0; box-shadow: var(--shadow-sm);
 }
 body::before {
   content: ""; position: fixed; inset: 0 0 auto;
   height: env(safe-area-inset-top,0px); background: var(--surface); z-index: 11;
 }
-.top-title { font-size: 1rem; font-weight: 800; color: var(--accent); flex: 1; }
+.top-title { font-size: 1.05rem; font-weight: 800; color: var(--accent); flex: 1; letter-spacing: -.01em; }
 .top-user { font-size: .78rem; color: var(--fg3); }
-.btn-sm { padding: 5px 11px; border-radius: var(--rs); font-size: .8rem; font-weight: 600; cursor: pointer; font-family: inherit; border: 1px solid var(--border); background: var(--surface); color: var(--fg); }
-.btn-sm:hover { background: var(--surface2); }
+.btn-sm { padding: 6px 13px; border-radius: var(--rs); font-size: .8rem; font-weight: 600; cursor: pointer; font-family: inherit; border: 1px solid var(--border); background: var(--surface); color: var(--fg); transition: all var(--transition); }
+.btn-sm:hover { background: var(--surface2); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+.btn-sm:active { transform: translateY(0); }
+.btn { padding: 8px 18px; border-radius: var(--rs); font-size: .88rem; font-weight: 600; cursor: pointer; font-family: inherit; border: 1px solid var(--border); background: var(--surface); color: var(--fg); transition: all var(--transition); }
+.btn:hover { background: var(--surface2); }
 .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-.btn-primary:hover { opacity: .9; }
-.btn-danger { background: var(--err-lt); color: var(--err); border-color: var(--err); }
+.btn-primary:hover { background: var(--accent-hover); box-shadow: 0 2px 8px rgba(67,97,238,.3); }
+.btn-danger { background: var(--err-lt); color: var(--err); border-color: color-mix(in srgb, var(--err) 30%, transparent); }
+.btn-danger:hover { background: var(--err); color: #fff; }
 
-.tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0; overflow-x: auto; }
+.tabs { display: flex; border-bottom: 2px solid var(--border); background: var(--surface); flex-shrink: 0; overflow-x: auto; }
 .tab {
-  padding: 10px 16px; font-size: .83rem; font-weight: 600; cursor: pointer;
-  border-bottom: 2px solid transparent; color: var(--fg3); white-space: nowrap;
-  transition: color .15s;
+  padding: 12px 20px; font-size: .84rem; font-weight: 600; cursor: pointer;
+  border-bottom: 2.5px solid transparent; color: var(--fg3); white-space: nowrap;
+  transition: all var(--transition); margin-bottom: -2px; position: relative;
 }
-.tab:hover { color: var(--fg); }
-.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab:hover { color: var(--fg); background: var(--surface2); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); background: transparent; }
 
 .main-content { flex: 1; overflow-y: auto; padding: 20px max(16px, env(safe-area-inset-right,0px)) 40px max(16px, env(safe-area-inset-left,0px)); }
 .panel { display: none; }
@@ -122,26 +135,41 @@ body::before {
 @keyframes panelFadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
 
 /* ── CARDS / TABLES ── */
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
-.card-hd { padding: 14px 16px; border-bottom: 1px solid var(--border); font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.card-body { padding: 16px; }
+.card { background: var(--card, var(--surface)); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; margin-bottom: 16px; box-shadow: var(--shadow-sm); transition: box-shadow var(--transition); }
+.card:hover { box-shadow: var(--shadow-md); }
+.card-hd { padding: 14px 18px; border-bottom: 1px solid var(--border); font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card-body { padding: 18px; }
 .tbl-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; min-width: 500px; }
-th { padding: 9px 12px; text-align: right; font-size: .77rem; font-weight: 700; color: var(--fg3); background: var(--surface2); border-bottom: 1px solid var(--border); white-space: nowrap; }
-td { padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: .86rem; vertical-align: middle; }
+th { padding: 10px 12px; text-align: right; font-size: .77rem; font-weight: 700; color: var(--fg3); background: var(--surface2); border-bottom: 2px solid var(--border); white-space: nowrap; position: relative; user-select: none; }
+th.sortable { cursor: pointer; padding-left: 22px; transition: color .15s, background .15s; }
+th.sortable:hover { color: var(--accent); background: var(--accent-lt); }
+th .sort-arrow { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: .65rem; color: var(--fg3); opacity: .4; transition: opacity .15s; }
+th.sorted .sort-arrow { opacity: 1; color: var(--accent); }
+th .col-gear { position: absolute; left: 2px; top: 2px; font-size: .6rem; opacity: 0; cursor: pointer; transition: opacity .2s; }
+th:hover .col-gear { opacity: .6; }
+td { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: .86rem; vertical-align: middle; }
 tr:last-child td { border-bottom: none; }
-tr:hover td { background: var(--surface2); transition: background .15s; }
+tr:hover td { background: color-mix(in srgb, var(--accent-lt) 40%, var(--surface)); transition: background .15s; }
 .tbl-num { text-align: left; font-variant-numeric: tabular-nums; direction: ltr; }
+.col-settings-overlay { position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center; }
+.col-settings-box { background:var(--surface);border-radius:var(--r);padding:20px;min-width:280px;max-width:380px;max-height:80vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.2); }
+.col-settings-item { display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--rs);margin-bottom:4px;background:var(--surface);cursor:grab;transition:background .15s; }
+.col-settings-item:hover { background:var(--surface2); }
+.col-settings-item.dragging { opacity:.5;background:var(--accent-lt); }
 
 /* ── FBAR ── */
-.fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 0;
-  position: sticky; top: 0; z-index: 20; background: var(--bg); padding: 10px 14px 8px;
-  border-bottom: 2px solid var(--border); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+.fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 0;
+  position: sticky; top: 0; z-index: 20; background: var(--bg); padding: 12px 16px 10px;
+  border-bottom: 2px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,.06);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  background: color-mix(in srgb, var(--bg) 92%, transparent); }
 .fbar input, .fbar select {
-  padding: 7px 11px; border: 1px solid var(--border); border-radius: var(--rs);
+  padding: 8px 12px; border: 1.5px solid var(--border); border-radius: var(--rs);
   background: var(--surface); color: var(--fg); font-size: .85rem; font-family: inherit;
+  transition: border-color var(--transition), box-shadow var(--transition);
 }
-.fbar input:focus, .fbar select:focus { outline: none; border-color: var(--accent); }
+.fbar input:focus, .fbar select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
 .bulk-bar { position:sticky; top:52px; z-index:19; }
 .fbar-toggle { display:none; background:var(--surface); border:1px solid var(--border); border-radius:var(--rs); padding:5px 10px; font-size:.8rem; cursor:pointer; font-family:inherit; color:var(--fg2); }
 @media (max-width:640px) {
@@ -168,8 +196,8 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
 
 /* ── TILES ── */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px,1fr)); gap: 12px; margin-bottom: 20px; }
-.tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 14px 16px; box-shadow: 0 1px 4px rgba(0,0,0,.05); transition: box-shadow .2s, transform .2s; }
-.tile:hover { box-shadow: 0 4px 12px rgba(0,0,0,.1); transform: translateY(-1px); }
+.tile { background: var(--card, var(--surface)); border: 1px solid var(--border); border-radius: var(--r); padding: 16px 18px; box-shadow: var(--shadow-sm); transition: all var(--transition); }
+.tile:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
 .tile-label { font-size: .76rem; color: var(--fg3); font-weight: 600; margin-bottom: 4px; }
 .tile-val { font-size: 1.5rem; font-weight: 800; color: var(--fg); font-variant-numeric: tabular-nums; }
 .tile-sub { font-size: .72rem; color: var(--fg3); margin-top: 2px; }
@@ -184,20 +212,21 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
 }
 .modal-backdrop.open { display: flex; }
 .modal {
-  background: var(--surface); border-radius: 14px; padding: 24px;
-  width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto;
-  box-shadow: 0 20px 60px rgba(0,0,0,.2);
+  background: var(--card, var(--surface)); border-radius: 16px; padding: 28px;
+  width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto;
+  box-shadow: var(--shadow-lg); animation: modalSlideIn .25s ease-out;
 }
-.modal-title { font-size: 1rem; font-weight: 800; margin-bottom: 20px; }
+@keyframes modalSlideIn { from { opacity:0; transform:scale(.96) translateY(8px); } to { opacity:1; transform:scale(1) translateY(0); } }
+.modal-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 22px; color: var(--fg); }
 .form-group { margin-bottom: 14px; }
 .form-group label { display: block; font-size: .8rem; font-weight: 600; color: var(--fg2); margin-bottom: 5px; }
 .form-group input, .form-group select, .form-group textarea {
-  width: 100%; padding: 9px 12px; border: 1px solid var(--border);
+  width: 100%; padding: 10px 13px; border: 1.5px solid var(--border);
   border-radius: var(--rs); background: var(--surface); color: var(--fg);
-  font-size: .9rem; font-family: inherit;
+  font-size: .9rem; font-family: inherit; transition: border-color var(--transition), box-shadow var(--transition);
 }
 .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
-  outline: none; border-color: var(--accent);
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
 }
 .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
 .btn { padding: 8px 18px; border-radius: var(--rs); font-size: .88rem; font-weight: 600; cursor: pointer; font-family: inherit; border: 1px solid var(--border); background: var(--surface); color: var(--fg); }
@@ -211,8 +240,8 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
 
 /* ── TOAST ── */
 .toast-container { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:200; display:flex; flex-direction:column; gap:8px; align-items:center; }
-.toast { padding:10px 20px; border-radius:var(--r); font-size:.85rem; font-weight:600; box-shadow:0 4px 16px rgba(0,0,0,.15); animation: toastIn .3s ease-out; max-width:90vw; text-align:center; }
-.toast.ok { background:var(--ok); color:#fff; }
+.toast { padding:12px 24px; border-radius:var(--r); font-size:.85rem; font-weight:600; box-shadow:var(--shadow-lg); animation: toastIn .3s ease-out; max-width:90vw; text-align:center; backdrop-filter:blur(8px); }
+.toast.ok,.toast.success { background:var(--ok); color:#fff; }
 .toast.err { background:var(--err); color:#fff; }
 .toast.info { background:var(--accent); color:#fff; }
 @keyframes toastIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
@@ -428,10 +457,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
       </div>
       <div class="card"><div class="tbl-wrap">
         <table>
-          <thead><tr>
-            <th style="width:34px"><input type="checkbox" id="sup-check-all" onchange="supToggleAll(this.checked)" title="בחר הכל"></th>
-            <th>תאריך</th><th>מוצר</th><th>מידה</th><th>קטגוריה</th><th>כמות</th><th>מחיר</th><th>ספק</th><th>הערות</th><th>פעולות</th>
-          </tr></thead>
+          <thead id="sup-thead"></thead>
           <tbody id="sup-tbody"></tbody>
         </table>
       </div></div>
@@ -462,10 +488,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
       </div>
       <div class="card"><div class="tbl-wrap">
         <table>
-          <thead><tr>
-            <th style="width:34px"><input type="checkbox" id="cnt-check-all" onchange="cntToggleAll(this.checked)" title="בחר הכל"></th>
-            <th>תאריך</th><th>מוצר</th><th>מידה</th><th>קטגוריה</th><th>כמות</th><th>הערות</th><th>פעולות</th>
-          </tr></thead>
+          <thead id="cnt-thead"></thead>
           <tbody id="cnt-tbody"></tbody>
         </table>
       </div></div>
@@ -1636,6 +1659,216 @@ function getProductMida(product) {
   return product.details['מידה'] || '';
 }
 
+// ══════════════════════════════════════════
+//  COLUMN MANAGEMENT SYSTEM
+// ══════════════════════════════════════════
+const _sortState = {};
+const _colHidden = {};
+
+function _loadColPrefs(tableId) {
+  try {
+    const raw = localStorage.getItem('colPrefs_' + tableId);
+    if (raw) {
+      const p = JSON.parse(raw);
+      _sortState[tableId] = p.sort || { col: null, dir: 'asc' };
+      _colHidden[tableId] = new Set(p.hidden || []);
+      return p.order || null;
+    }
+  } catch(e) {}
+  _sortState[tableId] = _sortState[tableId] || { col: null, dir: 'asc' };
+  _colHidden[tableId] = _colHidden[tableId] || new Set();
+  return null;
+}
+function _saveColPrefs(tableId, order) {
+  try {
+    localStorage.setItem('colPrefs_' + tableId, JSON.stringify({
+      sort: _sortState[tableId],
+      hidden: [...(_colHidden[tableId] || [])],
+      order: order || null
+    }));
+  } catch(e) {}
+}
+
+function _extractDetailKeys(items, getDetails) {
+  const keys = new Set();
+  items.forEach(item => {
+    const d = getDetails(item);
+    if (d && typeof d === 'object') Object.keys(d).forEach(k => keys.add(k));
+  });
+  return [...keys];
+}
+
+function _buildColumns(tableId, fixedCols, detailKeys) {
+  const savedOrder = _loadColPrefs(tableId);
+  const hidden = _colHidden[tableId] || new Set();
+  const allCols = [...fixedCols];
+  detailKeys.forEach(k => {
+    if (!allCols.find(c => c.id === 'detail_' + k)) {
+      allCols.push({ id: 'detail_' + k, label: k, sortable: true, type: 'detail', detailKey: k });
+    }
+  });
+  if (savedOrder) {
+    const ordered = [];
+    savedOrder.forEach(id => {
+      const c = allCols.find(col => col.id === id);
+      if (c) ordered.push(c);
+    });
+    allCols.forEach(c => { if (!ordered.find(o => o.id === c.id)) ordered.push(c); });
+    return ordered.filter(c => !hidden.has(c.id));
+  }
+  return allCols.filter(c => !hidden.has(c.id));
+}
+
+function _renderThead(tableId, columns, hasCheckbox, checkAllFn) {
+  const sort = _sortState[tableId] || { col: null, dir: 'asc' };
+  let html = '<tr>';
+  if (hasCheckbox) {
+    html += '<th style="width:34px"><input type="checkbox" id="' + tableId + '-check-all" onchange="' + checkAllFn + '(this.checked)" title="בחר הכל"></th>';
+  }
+  columns.forEach(c => {
+    const isSorted = sort.col === c.id;
+    const arrow = isSorted ? (sort.dir === 'asc' ? '&#9650;' : '&#9660;') : '&#8597;';
+    const cls = (c.sortable ? ' class="sortable' + (isSorted ? ' sorted' : '') + '"' : '');
+    const click = c.sortable ? ' onclick="_toggleSort(\'' + tableId + '\',\'' + c.id + '\')"' : '';
+    const style = c.style ? ' style="' + c.style + '"' : '';
+    html += '<th' + cls + click + style + '>' + esc(c.label);
+    if (c.sortable) html += '<span class="sort-arrow">' + arrow + '</span>';
+    html += '</th>';
+  });
+  html += '<th>פעולות <span class="col-gear" onclick="event.stopPropagation();_openColSettings(\'' + tableId + '\')">&#9881;</span></th></tr>';
+  document.getElementById(tableId + '-thead').innerHTML = html;
+}
+
+function _toggleSort(tableId, colId) {
+  const s = _sortState[tableId] || { col: null, dir: 'asc' };
+  if (s.col === colId) s.dir = s.dir === 'asc' ? 'desc' : 'asc';
+  else { s.col = colId; s.dir = 'asc'; }
+  _sortState[tableId] = s;
+  _saveColPrefs(tableId);
+  if (tableId === 'prod') renderProducts();
+  else if (tableId === 'sup') renderSupply();
+  else if (tableId === 'cnt') renderCounts();
+}
+
+function _sortItems(items, tableId, columns, getVal) {
+  const s = _sortState[tableId];
+  if (!s || !s.col) return items;
+  const col = columns.find(c => c.id === s.col);
+  if (!col) return items;
+  const sorted = [...items];
+  const dir = s.dir === 'asc' ? 1 : -1;
+  sorted.sort((a, b) => {
+    let va = getVal(a, col), vb = getVal(b, col);
+    if (va == null) va = '';
+    if (vb == null) vb = '';
+    const na = Number(va), nb = Number(vb);
+    if (!isNaN(na) && !isNaN(nb) && va !== '' && vb !== '') return (na - nb) * dir;
+    return String(va).localeCompare(String(vb), 'he') * dir;
+  });
+  return sorted;
+}
+
+function _openColSettings(tableId) {
+  const overlay = document.createElement('div');
+  overlay.className = 'col-settings-overlay';
+  const box = document.createElement('div');
+  box.className = 'col-settings-box';
+
+  const allFixed = tableId === 'prod' ? _prodFixedCols() : tableId === 'sup' ? _supFixedCols() : _cntFixedCols();
+  const items = tableId === 'prod' ? products : tableId === 'sup' ? supply : counts;
+  const getD = tableId === 'prod' ? (p => p.details) : (item => { const p = getProduct(item.product_id); return item.details && Object.keys(item.details).length ? item.details : p?.details; });
+  const dKeys = _extractDetailKeys(items, getD);
+  const allCols = [...allFixed];
+  dKeys.forEach(k => { if (!allCols.find(c => c.id === 'detail_' + k)) allCols.push({ id: 'detail_' + k, label: k, sortable: true, type: 'detail', detailKey: k }); });
+
+  const hidden = _colHidden[tableId] || new Set();
+  let html = '<div style="font-weight:700;font-size:1rem;margin-bottom:12px">הגדרת עמודות</div>';
+  html += '<div style="font-size:.78rem;color:var(--fg3);margin-bottom:10px">גרור לשינוי סדר, סמן להצגה/הסתרה</div>';
+  html += '<div id="_cs-list">';
+  allCols.forEach(c => {
+    if (c.id === 'checkbox' || c.id === 'actions') return;
+    const checked = !hidden.has(c.id) ? 'checked' : '';
+    html += '<div class="col-settings-item" draggable="true" data-col="' + c.id + '">' +
+      '<span style="cursor:grab;color:var(--fg3)">&#9776;</span>' +
+      '<input type="checkbox" ' + checked + ' data-col="' + c.id + '" style="margin:0">' +
+      '<span style="font-size:.85rem">' + esc(c.label) + '</span></div>';
+  });
+  html += '</div>';
+  html += '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">' +
+    '<button class="btn-sm" id="_cs-reset">איפוס</button>' +
+    '<button class="btn-sm" id="_cs-cancel">ביטול</button>' +
+    '<button class="btn-sm btn-primary" id="_cs-save">שמור</button></div>';
+  box.innerHTML = html;
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+
+  let dragItem = null;
+  const list = box.querySelector('#_cs-list');
+  list.addEventListener('dragstart', e => {
+    dragItem = e.target.closest('.col-settings-item');
+    if (dragItem) dragItem.classList.add('dragging');
+  });
+  list.addEventListener('dragend', () => { if (dragItem) dragItem.classList.remove('dragging'); dragItem = null; });
+  list.addEventListener('dragover', e => {
+    e.preventDefault();
+    const target = e.target.closest('.col-settings-item');
+    if (target && target !== dragItem) {
+      const rect = target.getBoundingClientRect();
+      const mid = rect.top + rect.height / 2;
+      if (e.clientY < mid) list.insertBefore(dragItem, target);
+      else list.insertBefore(dragItem, target.nextSibling);
+    }
+  });
+
+  box.querySelector('#_cs-cancel').onclick = () => overlay.remove();
+  box.querySelector('#_cs-reset').onclick = () => {
+    _colHidden[tableId] = new Set();
+    _saveColPrefs(tableId, null);
+    overlay.remove();
+    if (tableId === 'prod') renderProducts(); else if (tableId === 'sup') renderSupply(); else renderCounts();
+  };
+  box.querySelector('#_cs-save').onclick = () => {
+    const order = [...list.querySelectorAll('.col-settings-item')].map(el => el.dataset.col);
+    const newHidden = new Set();
+    list.querySelectorAll('input[type=checkbox]').forEach(cb => { if (!cb.checked) newHidden.add(cb.dataset.col); });
+    _colHidden[tableId] = newHidden;
+    _saveColPrefs(tableId, order);
+    overlay.remove();
+    if (tableId === 'prod') renderProducts(); else if (tableId === 'sup') renderSupply(); else renderCounts();
+  };
+}
+
+function _prodFixedCols() {
+  return [
+    { id: 'name', label: 'שם', sortable: true },
+    { id: 'barcode', label: 'ברקוד', sortable: true },
+    { id: 'category', label: 'קטגוריה', sortable: true },
+    { id: 'subcategory', label: 'תת-קטגוריה', sortable: true },
+    { id: 'price', label: 'מחיר', sortable: true },
+    { id: 'stock', label: 'מלאי', sortable: true }
+  ];
+}
+function _supFixedCols() {
+  return [
+    { id: 'date', label: 'תאריך', sortable: true },
+    { id: 'product', label: 'מוצר', sortable: true },
+    { id: 'category', label: 'קטגוריה', sortable: true },
+    { id: 'qty', label: 'כמות', sortable: true },
+    { id: 'price', label: 'מחיר', sortable: true },
+    { id: 'supplier', label: 'ספק', sortable: true },
+    { id: 'notes', label: 'הערות', sortable: true }
+  ];
+}
+function _cntFixedCols() {
+  return [
+    { id: 'date', label: 'תאריך', sortable: true },
+    { id: 'product', label: 'מוצר', sortable: true },
+    { id: 'category', label: 'קטגוריה', sortable: true },
+    { id: 'qty', label: 'כמות', sortable: true },
+    { id: 'notes', label: 'הערות', sortable: true }
+  ];
+}
+
 let _prodSelected = new Set();
 
 function prodCatFilterChanged() {
@@ -1656,14 +1889,12 @@ function renderProducts() {
   const catSel = document.getElementById('prod-cat-filter');
   const curCat = catSel.value;
   catSel.innerHTML = '<option value="">כל הקטגוריות</option>' + categories.map(c => '<option value="' + c.id + '"' + (c.id===curCat?' selected':'') + '>' + esc(c.name) + '</option>').join('');
-  // מלא רשימת תתי-קטגוריות
   const subSel = document.getElementById('prod-subcat-filter');
   if (subSel) {
     const curSub = subSel.value;
     const subs = catF ? subcategories.filter(s => s.category_id === catF) : subcategories;
     subSel.innerHTML = '<option value="">כל תתי-הקטגוריות</option>' + subs.map(s => '<option value="' + s.id + '"' + (s.id===curSub?' selected':'') + '>' + esc(s.name) + '</option>').join('');
   }
-  // מלא רשימת מידות
   const midaSel = document.getElementById('prod-mida-filter');
   if (midaSel) {
     const curMida = midaSel.value;
@@ -1680,34 +1911,55 @@ function renderProducts() {
     return true;
   });
   const canEdit = userCanEdit();
-  const ownerOnly = isOwner();
+  const detailKeys = _extractDetailKeys(list, p => p.details);
+  const columns = _buildColumns('prod', _prodFixedCols(), detailKeys);
+
+  function _prodVal(p, col) {
+    if (col.type === 'detail') return p.details?.[col.detailKey] || '';
+    switch(col.id) {
+      case 'name': return p.name || '';
+      case 'barcode': return p.barcode || '';
+      case 'category': const cat = categories.find(c=>c.id===p.category_id); return cat?.name || '';
+      case 'subcategory': const sub = getSubcat(p.subcategory_id); return sub?.name || '';
+      case 'price': return Number(p.price) || 0;
+      case 'stock': return currentStock(p.id);
+      default: return '';
+    }
+  }
+  list = _sortItems(list, 'prod', columns, _prodVal);
+  _renderThead('prod', columns, canEdit, 'prodToggleAll');
   const allChecked = list.length > 0 && list.every(p => _prodSelected.has(p.id));
-  document.getElementById('prod-thead').innerHTML = '<tr>' +
-    (canEdit ? '<th style="width:32px"><input type="checkbox" ' + (allChecked?'checked':'') + ' onchange="prodToggleAll(this.checked)" title="בחר הכל"></th>' : '<th></th>') +
-    '<th>שם</th><th>ברקוד</th><th>קטגוריה</th><th>תת-קטגוריה</th><th>מידה</th><th>פרטים</th><th>מחיר</th><th>מלאי</th><th>פעולות</th></tr>';
+  const checkAllEl = document.getElementById('prod-check-all');
+  if (checkAllEl) checkAllEl.checked = allChecked;
+
+  const colCount = columns.length + 2;
   document.getElementById('prod-tbody').innerHTML = list.length ? list.map(p => {
     const stk = currentStock(p.id);
     const sub = getSubcat(p.subcategory_id);
     const inactive = p.is_active === false;
     const checked = _prodSelected.has(p.id);
-    return '<tr' + (inactive ? ' style="opacity:.65"' : '') + '>' +
-      '<td>' + (canEdit ? '<input type="checkbox" ' + (checked?'checked':'') + ' onchange="prodOnCheck(\'' + p.id + '\',this.checked)">' : '') + '</td>' +
-      '<td><strong>' + esc(p.name) + '</strong>' + (inactive ? ' <span style="font-size:.7rem;background:var(--surface2);color:var(--fg3);padding:1px 6px;border-radius:8px;border:1px solid var(--border)">לא פעיל</span>' : '') + '</td>' +
-      '<td style="font-size:.8rem;direction:ltr">' + esc(p.barcode||'—') + '</td>' +
-      '<td>' + catBadge(p.category_id) + '</td>' +
-      '<td style="font-size:.8rem;color:var(--fg2)">' + esc(sub?.name||'—') + '</td>' +
-      '<td style="font-weight:700;text-align:center">' + esc(String(getProductMida(p)||'—')) + '</td>' +
-      '<td>' + detailBadges(p) + '</td>' +
-      '<td class="tbl-num">' + fmtMoney(p.price) + '</td>' +
-      '<td class="tbl-num" style="font-weight:700;color:' + (inactive?'var(--fg3)':(stk===0?'var(--err)':'var(--ok)')) + '">' + stk + '</td>' +
-      '<td>' +
-        (canEdit ? '<button class="btn-sm" onclick="editProduct(\'' + p.id + '\')">עריכה</button> ' : '') +
-        '<button class="btn-sm btn-danger" onclick="deleteProduct(\'' + p.id + '\')">מחק</button>' +
-      '</td>' +
-      '</tr>';
-  }).join('') : '<tr><td colspan="10"><div class="empty">אין מוצרים</div></td></tr>';
+    let row = '<tr' + (inactive ? ' style="opacity:.65"' : '') + '>';
+    row += '<td>' + (canEdit ? '<input type="checkbox" ' + (checked?'checked':'') + ' onchange="prodOnCheck(\'' + p.id + '\',this.checked)">' : '') + '</td>';
+    columns.forEach(col => {
+      if (col.type === 'detail') {
+        const val = p.details?.[col.detailKey] || '';
+        row += '<td style="text-align:center;font-weight:600">' + esc(String(val || '—')) + '</td>';
+      } else {
+        switch(col.id) {
+          case 'name': row += '<td><strong>' + esc(p.name) + '</strong>' + (inactive ? ' <span style="font-size:.7rem;background:var(--surface2);color:var(--fg3);padding:1px 6px;border-radius:8px;border:1px solid var(--border)">לא פעיל</span>' : '') + '</td>'; break;
+          case 'barcode': row += '<td style="font-size:.8rem;direction:ltr">' + esc(p.barcode||'—') + '</td>'; break;
+          case 'category': row += '<td>' + catBadge(p.category_id) + '</td>'; break;
+          case 'subcategory': row += '<td style="font-size:.8rem;color:var(--fg2)">' + esc(sub?.name||'—') + '</td>'; break;
+          case 'price': row += '<td class="tbl-num">' + fmtMoney(p.price) + '</td>'; break;
+          case 'stock': row += '<td class="tbl-num" style="font-weight:700;color:' + (inactive?'var(--fg3)':(stk===0?'var(--err)':'var(--ok)')) + '">' + stk + '</td>'; break;
+        }
+      }
+    });
+    row += '<td>' + (canEdit ? '<button class="btn-sm" onclick="editProduct(\'' + p.id + '\')">עריכה</button> ' : '') +
+      '<button class="btn-sm btn-danger" onclick="deleteProduct(\'' + p.id + '\')">מחק</button></td></tr>';
+    return row;
+  }).join('') : '<tr><td colspan="' + colCount + '"><div class="empty">אין מוצרים</div></td></tr>';
   _prodUpdateBulkBar();
-  // שורת סיכום
   const sumBar = document.getElementById('prod-summary-bar');
   if (sumBar) {
     const totalStock = list.reduce((s,p) => s + currentStock(p.id), 0);
@@ -1722,7 +1974,7 @@ function prodOnCheck(id, checked) {
   _prodUpdateBulkBar();
   // עדכן checkbox בראש הטבלה
   const list = _prodVisibleList();
-  const allChk = document.querySelector('#prod-thead input[type=checkbox]');
+  const allChk = document.getElementById('prod-check-all');
   if (allChk) allChk.checked = list.length > 0 && list.every(p => _prodSelected.has(p.id));
 }
 
@@ -2059,7 +2311,6 @@ function renderSupply() {
       return true;
     });
   }
-  // populate dates
   const dates = [...new Set(filtered.map(s => s.date))].sort().reverse();
   const sel = document.getElementById('sup-date-filter');
   if (sel) {
@@ -2067,7 +2318,6 @@ function renderSupply() {
     sel.innerHTML = '<option value="">כל התאריכים</option>' + dates.map(d => '<option value="' + d + '"' + (d===cur?' selected':'') + '>' + fmtDate(d) + '</option>').join('');
     if (cur && !dates.includes(cur)) sel.value = '';
   }
-  // populate suppliers
   const supIds = [...new Set(filtered.map(s => s.supplier_id).filter(Boolean))];
   const supSel = document.getElementById('sup-supplier-filter');
   if (supSel) {
@@ -2087,21 +2337,58 @@ function renderSupply() {
   const totalQty = list.reduce((sum, s) => sum + (Number(s.qty)||0), 0);
   const supSummary = document.getElementById('sup-summary');
   if (supSummary) supSummary.textContent = list.length + ' שורות | סה"כ: ' + totalQty;
+
+  const _supGetDetails = (s) => {
+    const d = s.details && Object.keys(s.details).length ? s.details : getProduct(s.product_id)?.details;
+    return d || {};
+  };
+  const detailKeys = _extractDetailKeys(list, _supGetDetails);
+  const columns = _buildColumns('sup', _supFixedCols(), detailKeys);
+
+  function _supVal(s, col) {
+    if (col.type === 'detail') { const d = _supGetDetails(s); return d?.[col.detailKey] || ''; }
+    const p = getProduct(s.product_id);
+    switch(col.id) {
+      case 'date': return s.date || '';
+      case 'product': return p?.name || '';
+      case 'category': const cat = categories.find(c=>c.id===p?.category_id); return cat?.name || '';
+      case 'qty': return Number(s.qty) || 0;
+      case 'price': return Number(s.price) || 0;
+      case 'supplier': const v = getVendor(s.supplier_id); return v?.name || '';
+      case 'notes': return s.notes || '';
+      default: return '';
+    }
+  }
+  list = _sortItems(list, 'sup', columns, _supVal);
+  _renderThead('sup', columns, true, 'supToggleAll');
   const checkAll = document.getElementById('sup-check-all');
   if (checkAll) checkAll.checked = false;
   document.getElementById('sup-bulk-bar').style.display = 'none';
+
+  const colCount = columns.length + 2;
   document.getElementById('sup-tbody').innerHTML = list.length ? list.map(s => {
     const p = getProduct(s.product_id), v = getVendor(s.supplier_id);
-    return '<tr data-id="' + s.id + '">' +
-      '<td><input type="checkbox" class="sup-row-check" data-id="' + s.id + '" onchange="supOnCheckChange()"></td>' +
-      '<td>' + fmtDate(s.date) + '</td>' +
-      '<td><strong>' + esc(p?.name||'—') + '</strong>' + '<div style="margin-top:2px">' + (s.details && Object.keys(s.details).length ? detailBadgesFromObj(s.details, ['מידה']) : detailBadges(p)) + '</div></td>' +
-      '<td style="font-weight:700;text-align:center">' + esc(String(getProductMida(p)||'—')) + '</td>' +
-      '<td>' + catBadge(p?.category_id) + '</td>' +
-      '<td class="tbl-num">' + s.qty + '</td><td class="tbl-num">' + fmtMoney(s.price) + '</td>' +
-      '<td style="font-size:.8rem">' + esc(v?.name||'—') + '</td><td style="font-size:.8rem;color:var(--fg3)">' + esc(s.notes||'—') + '</td>' +
-      '<td><button class="btn-sm" onclick="editSupply(\'' + s.id + '\')">עריכה</button> <button class="btn-sm btn-danger" onclick="deleteSupply(\'' + s.id + '\')">מחק</button></td></tr>';
-  }).join('') : '<tr><td colspan="10"><div class="empty">אין אספקות</div></td></tr>';
+    const details = _supGetDetails(s);
+    let row = '<tr data-id="' + s.id + '">';
+    row += '<td><input type="checkbox" class="sup-row-check" data-id="' + s.id + '" onchange="supOnCheckChange()"></td>';
+    columns.forEach(col => {
+      if (col.type === 'detail') {
+        row += '<td style="text-align:center;font-weight:600">' + esc(String(details[col.detailKey]||'—')) + '</td>';
+      } else {
+        switch(col.id) {
+          case 'date': row += '<td>' + fmtDate(s.date) + '</td>'; break;
+          case 'product': row += '<td><strong>' + esc(p?.name||'—') + '</strong></td>'; break;
+          case 'category': row += '<td>' + catBadge(p?.category_id) + '</td>'; break;
+          case 'qty': row += '<td class="tbl-num">' + s.qty + '</td>'; break;
+          case 'price': row += '<td class="tbl-num">' + fmtMoney(s.price) + '</td>'; break;
+          case 'supplier': row += '<td style="font-size:.85rem">' + esc(v?.name||'—') + '</td>'; break;
+          case 'notes': row += '<td style="font-size:.8rem;color:var(--fg3)">' + esc(s.notes||'—') + '</td>'; break;
+        }
+      }
+    });
+    row += '<td><button class="btn-sm" onclick="editSupply(\'' + s.id + '\')">עריכה</button> <button class="btn-sm btn-danger" onclick="deleteSupply(\'' + s.id + '\')">מחק</button></td></tr>';
+    return row;
+  }).join('') : '<tr><td colspan="' + colCount + '"><div class="empty">אין אספקות</div></td></tr>';
 }
 
 // ── בחירת שורות — אספקות ──
@@ -2581,7 +2868,6 @@ function cntCatFilterChanged() {
 function renderCounts() {
   const filterCat = document.getElementById('cnt-cat-filter')?.value||'';
   const filterSubcat = document.getElementById('cnt-subcat-filter')?.value||'';
-  // filter by cat/subcat first to build date list
   let filtered = counts;
   if (filterCat || filterSubcat) {
     filtered = counts.filter(c => {
@@ -2601,21 +2887,54 @@ function renderCounts() {
   const totalQty = list.reduce((sum, c) => sum + (Number(c.count)||0), 0);
   const cntSummary = document.getElementById('cnt-summary');
   if (cntSummary) cntSummary.textContent = 'מוצג: ' + list.length + ' שורות | סה"כ כמות: ' + totalQty;
+
+  const _cntGetDetails = (c) => {
+    const d = c.details && Object.keys(c.details).length ? c.details : getProduct(c.product_id)?.details;
+    return d || {};
+  };
+  const detailKeys = _extractDetailKeys(list, _cntGetDetails);
+  const columns = _buildColumns('cnt', _cntFixedCols(), detailKeys);
+
+  function _cntVal(c, col) {
+    if (col.type === 'detail') { const d = _cntGetDetails(c); return d?.[col.detailKey] || ''; }
+    const p = getProduct(c.product_id);
+    switch(col.id) {
+      case 'date': return c.date || '';
+      case 'product': return p?.name || '';
+      case 'category': const cat = categories.find(x=>x.id===p?.category_id); return cat?.name || '';
+      case 'qty': return Number(c.count) || 0;
+      case 'notes': return c.notes || '';
+      default: return '';
+    }
+  }
+  list = _sortItems(list, 'cnt', columns, _cntVal);
+  _renderThead('cnt', columns, true, 'cntToggleAll');
   const cntCheckAll = document.getElementById('cnt-check-all');
   if (cntCheckAll) cntCheckAll.checked = false;
   document.getElementById('cnt-bulk-bar').style.display = 'none';
+
+  const colCount = columns.length + 2;
   document.getElementById('cnt-tbody').innerHTML = list.length ? list.map(c => {
     const p = getProduct(c.product_id);
-    return '<tr data-id="' + c.id + '">' +
-      '<td><input type="checkbox" class="cnt-row-check" data-id="' + c.id + '" onchange="cntOnCheckChange()"></td>' +
-      '<td>' + fmtDate(c.date) + '</td>' +
-      '<td><strong>' + esc(p?.name||'—') + '</strong>' + '<div style="margin-top:2px">' + (c.details && Object.keys(c.details).length ? detailBadgesFromObj(c.details, ['מידה']) : detailBadges(p)) + '</div></td>' +
-      '<td style="font-weight:700;text-align:center">' + esc(String(getProductMida(p)||'—')) + '</td>' +
-      '<td>' + catBadge(p?.category_id) + '</td>' +
-      '<td class="tbl-num" style="font-weight:700">' + c.count + '</td>' +
-      '<td style="font-size:.8rem;color:var(--fg3)">' + esc(c.notes||'—') + '</td>' +
-      '<td><button class="btn-sm" onclick="editCount(\'' + c.id + '\')">עריכה</button> <button class="btn-sm btn-danger" onclick="deleteCount(\'' + c.id + '\')">מחק</button></td></tr>';
-  }).join('') : '<tr><td colspan="8"><div class="empty">אין ספירות</div></td></tr>';
+    const details = _cntGetDetails(c);
+    let row = '<tr data-id="' + c.id + '">';
+    row += '<td><input type="checkbox" class="cnt-row-check" data-id="' + c.id + '" onchange="cntOnCheckChange()"></td>';
+    columns.forEach(col => {
+      if (col.type === 'detail') {
+        row += '<td style="text-align:center;font-weight:600">' + esc(String(details[col.detailKey]||'—')) + '</td>';
+      } else {
+        switch(col.id) {
+          case 'date': row += '<td>' + fmtDate(c.date) + '</td>'; break;
+          case 'product': row += '<td><strong>' + esc(p?.name||'—') + '</strong></td>'; break;
+          case 'category': row += '<td>' + catBadge(p?.category_id) + '</td>'; break;
+          case 'qty': row += '<td class="tbl-num" style="font-weight:700">' + c.count + '</td>'; break;
+          case 'notes': row += '<td style="font-size:.8rem;color:var(--fg3)">' + esc(c.notes||'—') + '</td>'; break;
+        }
+      }
+    });
+    row += '<td><button class="btn-sm" onclick="editCount(\'' + c.id + '\')">עריכה</button> <button class="btn-sm btn-danger" onclick="deleteCount(\'' + c.id + '\')">מחק</button></td></tr>';
+    return row;
+  }).join('') : '<tr><td colspan="' + colCount + '"><div class="empty">אין ספירות</div></td></tr>';
 }
 
 // ── בחירת שורות — ספירות ──
