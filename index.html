@@ -144,11 +144,21 @@ table { width: 100%; border-collapse: collapse; min-width: 500px; }
 th { padding: 10px 12px; text-align: right; font-size: .77rem; font-weight: 700; color: var(--fg3); background: var(--surface2); border-bottom: 2px solid var(--border); white-space: nowrap; position: relative; user-select: none; }
 th.sortable { cursor: pointer; padding-left: 22px; transition: color .15s, background .15s; }
 th.sortable:hover { color: var(--accent); background: var(--accent-lt); }
-th .sort-arrow { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: .65rem; color: var(--fg3); opacity: .4; transition: opacity .15s; }
-th.sorted .sort-arrow { opacity: 1; color: var(--accent); }
-th .col-gear { font-size: .75rem; opacity: .5; cursor: pointer; transition: opacity .2s; margin-right: 4px; }
-th:hover .col-gear { opacity: 1; }
-.sort-badge { display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--accent);color:#fff;font-size:.6rem;font-weight:700;margin-right:2px;vertical-align:middle; }
+th .sort-arrow { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: .8rem; color: var(--fg3); opacity: .6; transition: all .2s; }
+th.sortable:hover .sort-arrow { opacity: 1; color: var(--accent); transform: translateY(-50%) scale(1.2); }
+th.sorted .sort-arrow { opacity: 1; color: var(--accent); font-size: .85rem; }
+th.sorted { background: var(--accent-lt); color: var(--accent); font-weight: 800; }
+th .col-gear-btn { display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--accent-lt);color:var(--accent);font-size:.95rem;cursor:pointer;transition:all .2s;border:1.5px solid color-mix(in srgb, var(--accent) 25%, transparent); }
+th .col-gear-btn:hover { background:var(--accent);color:#fff;transform:rotate(45deg) scale(1.1);box-shadow:0 2px 8px rgba(67,97,238,.3); }
+.sort-badge { display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:#fff;font-size:.65rem;font-weight:700;margin-right:3px;vertical-align:middle;box-shadow:0 1px 4px rgba(67,97,238,.3);animation:badgePop .25s ease-out; }
+@keyframes badgePop { from{transform:scale(0)} to{transform:scale(1)} }
+.sort-info-bar { background:var(--accent-lt);padding:6px 14px;font-size:.78rem;color:var(--accent);border-bottom:1.5px solid color-mix(in srgb, var(--accent) 20%, transparent);display:flex;align-items:center;flex-wrap:wrap;gap:6px; }
+.sort-info-bar .sort-chip { display:inline-flex;align-items:center;gap:4px;background:var(--surface);border:1px solid color-mix(in srgb, var(--accent) 30%, transparent);border-radius:20px;padding:2px 10px 2px 6px;font-size:.74rem;font-weight:600; }
+.sort-info-bar .sort-chip .sort-chip-num { width:16px;height:16px;border-radius:50%;background:var(--accent);color:#fff;font-size:.6rem;display:inline-flex;align-items:center;justify-content:center;font-weight:700; }
+.sort-info-bar .sort-chip .sort-chip-remove { cursor:pointer;color:var(--err);font-weight:700;font-size:.85rem;margin-right:4px;opacity:.6;transition:opacity .15s; }
+.sort-info-bar .sort-chip .sort-chip-remove:hover { opacity:1; }
+.sort-clear-btn { cursor:pointer;background:var(--err-lt);color:var(--err);border:1px solid color-mix(in srgb, var(--err) 25%, transparent);border-radius:var(--rs);padding:2px 10px;font-size:.72rem;font-weight:700;transition:all .15s;font-family:inherit; }
+.sort-clear-btn:hover { background:var(--err);color:#fff; }
 td { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: .86rem; vertical-align: middle; }
 tr:last-child td { border-bottom: none; }
 tr:hover td { background: color-mix(in srgb, var(--accent-lt) 40%, var(--surface)); transition: background .15s; }
@@ -337,17 +347,17 @@ tr:hover td { background: color-mix(in srgb, var(--accent-lt) 40%, var(--surface
     <div class="top-title">המרכז מלאי</div>
     <span class="top-user" id="top-user-name"></span>
     <button class="btn-sm" onclick="openGuide()" title="הדרכה למשתמש" style="background:var(--accent-lt);color:var(--accent);border-color:var(--accent)">❓ הדרכה</button>
-    <button class="btn-sm" onclick="signOut()">יציאה</button>
+    <button class="btn-sm" onclick="signOut()" title="התנתק מהמערכת">יציאה</button>
   </div>
   <div class="tabs" id="tabs-bar">
-    <div class="tab active" onclick="showTab('dashboard')">לוח בקרה</div>
-    <div class="tab" onclick="showTab('products')">מוצרים</div>
-    <div class="tab" onclick="showTab('supply')">אספקות</div>
-    <div class="tab" onclick="showTab('counts')">ספירות</div>
-    <div class="tab" onclick="showTab('reports')">דוחות</div>
-    <div class="tab" id="tab-categories-btn" onclick="showTab('categories')">קטגוריות</div>
-    <div class="tab" onclick="showTab('suppliers')">ספקים</div>
-    <div class="tab" id="tab-admin-btn" onclick="showTab('admin')" style="display:none">ניהול משתמשים</div>
+    <div class="tab active" onclick="showTab('dashboard')" title="סקירה כללית של המלאי, מכירות ותובנות">לוח בקרה</div>
+    <div class="tab" onclick="showTab('products')" title="ניהול רשימת המוצרים - הוספה, עריכה, ברקודים">מוצרים</div>
+    <div class="tab" onclick="showTab('supply')" title="תנועות כניסת סחורה מספקים">אספקות</div>
+    <div class="tab" onclick="showTab('counts')" title="ספירות מלאי פיזיות">ספירות</div>
+    <div class="tab" onclick="showTab('reports')" title="דוחות מלאי, מכירות ותנועות">דוחות</div>
+    <div class="tab" id="tab-categories-btn" onclick="showTab('categories')" title="ניהול קטגוריות ותתי-קטגוריות">קטגוריות</div>
+    <div class="tab" onclick="showTab('suppliers')" title="ניהול רשימת הספקים">ספקים</div>
+    <div class="tab" id="tab-admin-btn" onclick="showTab('admin')" style="display:none" title="ניהול משתמשים והרשאות">ניהול משתמשים</div>
   </div>
   <div class="main-content">
 
@@ -399,25 +409,25 @@ tr:hover td { background: color-mix(in srgb, var(--accent-lt) 40%, var(--surface
         <div class="section-title" style="margin:0">מוצרים</div>
         <button class="fbar-toggle" onclick="this.parentElement.classList.toggle('collapsed')">🔍 פילטרים</button>
         <div class="hdr-spacer" style="flex:1"></div>
-        <input id="prod-search" placeholder="חיפוש שם/ברקוד/מידה..." oninput="renderProducts()">
-        <select id="prod-cat-filter" onchange="prodCatFilterChanged();renderProducts()"><option value="">כל הקטגוריות</option></select>
-        <select id="prod-subcat-filter" onchange="renderProducts()"><option value="">כל תתי-הקטגוריות</option></select>
-        <select id="prod-mida-filter" onchange="renderProducts()"><option value="">כל המידות</option></select>
-        <select id="prod-status-filter" onchange="renderProducts()">
+        <input id="prod-search" placeholder="חיפוש שם/ברקוד/מידה..." oninput="renderProducts()" title="הקלד לחיפוש מהיר לפי שם, ברקוד או מידה">
+        <select id="prod-cat-filter" onchange="prodCatFilterChanged();renderProducts()" title="סנן לפי קטגוריה"><option value="">כל הקטגוריות</option></select>
+        <select id="prod-subcat-filter" onchange="renderProducts()" title="סנן לפי תת-קטגוריה"><option value="">כל תתי-הקטגוריות</option></select>
+        <select id="prod-mida-filter" onchange="renderProducts()" title="סנן לפי מידה"><option value="">כל המידות</option></select>
+        <select id="prod-status-filter" onchange="renderProducts()" title="סנן לפי סטטוס מוצר">
           <option value="active">פעילים בלבד</option>
           <option value="all">הכל</option>
           <option value="inactive">לא פעילים</option>
         </select>
-        <button class="btn-sm btn-primary" onclick="openProductModal()">+ מוצר חדש</button>
+        <button class="btn-sm btn-primary" onclick="openProductModal()" title="הוסף מוצר חדש למערכת">+ מוצר חדש</button>
       </div>
       <div id="prod-summary-bar" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:6px 14px;margin-bottom:8px;font-size:.85rem;color:var(--fg2);text-align:center"></div>
       <!-- סרגל פעולות אצווה -->
       <div id="prod-bulk-bar" class="bulk-bar" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:8px 14px;margin-bottom:8px;align-items:center;gap:10px;flex-wrap:wrap">
         <span id="prod-bulk-count" style="font-size:.85rem;font-weight:600;color:var(--fg)"></span>
-        <button class="btn-sm" onclick="prodBulkToggleActive(true)">✅ סמן כפעיל</button>
-        <button class="btn-sm" onclick="prodBulkToggleActive(false)">🚫 סמן כלא פעיל</button>
-        <button class="btn-sm btn-danger" onclick="prodBulkDelete()">🗑 מחק נבחרים</button>
-        <button class="btn-sm" onclick="prodClearSelection()" style="margin-right:auto">ביטול בחירה</button>
+        <button class="btn-sm" onclick="prodBulkToggleActive(true)" title="הפעל את המוצרים שנבחרו">✅ סמן כפעיל</button>
+        <button class="btn-sm" onclick="prodBulkToggleActive(false)" title="השבת את המוצרים שנבחרו">🚫 סמן כלא פעיל</button>
+        <button class="btn-sm btn-danger" onclick="prodBulkDelete()" title="מחק את המוצרים שנבחרו לצמיתות">🗑 מחק נבחרים</button>
+        <button class="btn-sm" onclick="prodClearSelection()" style="margin-right:auto" title="בטל את כל הבחירות">ביטול בחירה</button>
       </div>
       <div class="card"><div class="tbl-wrap">
         <table>
@@ -433,28 +443,28 @@ tr:hover td { background: color-mix(in srgb, var(--accent-lt) 40%, var(--surface
         <div class="section-title" style="margin:0">אספקות</div>
         <button class="fbar-toggle" onclick="this.parentElement.classList.toggle('collapsed')">🔍 פילטרים</button>
         <div style="flex:1"></div>
-        <select id="sup-cat-filter" onchange="supCatFilterChanged();renderSupply()">
+        <select id="sup-cat-filter" onchange="supCatFilterChanged();renderSupply()" title="סנן אספקות לפי קטגוריה">
           <option value="">כל הקטגוריות</option>
         </select>
-        <select id="sup-subcat-filter" onchange="renderSupply()">
+        <select id="sup-subcat-filter" onchange="renderSupply()" title="סנן אספקות לפי תת-קטגוריה">
           <option value="">כל תתי-הקטגוריות</option>
         </select>
-        <select id="sup-date-filter" onchange="renderSupply()"><option value="">כל התאריכים</option></select>
-        <select id="sup-supplier-filter" onchange="renderSupply()"><option value="">כל הספקים</option></select>
+        <select id="sup-date-filter" onchange="renderSupply()" title="סנן אספקות לפי תאריך"><option value="">כל התאריכים</option></select>
+        <select id="sup-supplier-filter" onchange="renderSupply()" title="סנן אספקות לפי ספק"><option value="">כל הספקים</option></select>
         <button class="btn-sm" onclick="exportTableExcel('supply')" title="ייצוא לאקסל">📥 ייצוא</button>
         <button class="btn-sm" onclick="openImportModal('supply')" title="ייבוא מאקסל">📤 ייבוא</button>
-        <button class="btn-sm btn-primary" onclick="openSupplyModal()">+ אספקה חדשה</button>
+        <button class="btn-sm btn-primary" onclick="openSupplyModal()" title="הוסף תנועת אספקה חדשה">+ אספקה חדשה</button>
         <span id="sup-summary" style="font-size:.8rem;font-weight:600;color:var(--fg2);white-space:nowrap"></span>
       </div>
       <!-- toolbar בחירה מרובה אספקות -->
       <div id="sup-bulk-bar" class="bulk-bar" style="display:none;background:var(--accent-lt);border:1px solid var(--accent);border-radius:var(--rs);padding:8px 14px;margin-bottom:8px;align-items:center;gap:10px;flex-wrap:wrap">
         <span id="sup-bulk-count" style="font-size:.84rem;font-weight:700;color:var(--accent)"></span>
-        <button class="btn-sm" onclick="supBulkUpdateDate()">📅 עדכן תאריך</button>
-        <button class="btn-sm" onclick="supBulkUpdateQty()">🔢 עדכן כמות</button>
-        <button class="btn-sm" onclick="supBulkUpdateSupplier()">🏢 עדכן ספק</button>
-        <button class="btn-sm" style="background:#e8f5e9;border-color:#4caf50;color:#2e7d32" onclick="supBulkMoveToCounts()">↔ העבר לספירות</button>
-        <button class="btn-sm btn-danger" onclick="supBulkDelete()">🗑️ מחק נבחרים</button>
-        <button class="btn-sm" onclick="supClearSelection()" style="margin-right:auto">✕ בטל בחירה</button>
+        <button class="btn-sm" onclick="supBulkUpdateDate()" title="שנה תאריך לכל התנועות שנבחרו">📅 עדכן תאריך</button>
+        <button class="btn-sm" onclick="supBulkUpdateQty()" title="שנה כמות לכל התנועות שנבחרו">🔢 עדכן כמות</button>
+        <button class="btn-sm" onclick="supBulkUpdateSupplier()" title="שנה ספק לכל התנועות שנבחרו">🏢 עדכן ספק</button>
+        <button class="btn-sm" style="background:#e8f5e9;border-color:#4caf50;color:#2e7d32" onclick="supBulkMoveToCounts()" title="העבר את התנועות שנבחרו ללשונית ספירות">↔ העבר לספירות</button>
+        <button class="btn-sm btn-danger" onclick="supBulkDelete()" title="מחק את התנועות שנבחרו לצמיתות">🗑️ מחק נבחרים</button>
+        <button class="btn-sm" onclick="supClearSelection()" style="margin-right:auto" title="בטל את כל הבחירות">✕ בטל בחירה</button>
       </div>
       <div class="card"><div class="tbl-wrap">
         <table>
@@ -470,22 +480,22 @@ tr:hover td { background: color-mix(in srgb, var(--accent-lt) 40%, var(--surface
         <div class="section-title" style="margin:0">ספירות מלאי</div>
         <button class="fbar-toggle" onclick="this.parentElement.classList.toggle('collapsed')">🔍 פילטרים</button>
         <div style="flex:1"></div>
-        <select id="cnt-cat-filter" onchange="cntCatFilterChanged();renderCounts()"><option value="">כל הקטגוריות</option></select>
-        <select id="cnt-subcat-filter" onchange="renderCounts()"><option value="">כל תתי-הקטגוריות</option></select>
-        <select id="cnt-date-filter" onchange="renderCounts()"><option value="">כל התאריכים</option></select>
+        <select id="cnt-cat-filter" onchange="cntCatFilterChanged();renderCounts()" title="סנן ספירות לפי קטגוריה"><option value="">כל הקטגוריות</option></select>
+        <select id="cnt-subcat-filter" onchange="renderCounts()" title="סנן ספירות לפי תת-קטגוריה"><option value="">כל תתי-הקטגוריות</option></select>
+        <select id="cnt-date-filter" onchange="renderCounts()" title="סנן ספירות לפי תאריך"><option value="">כל התאריכים</option></select>
         <button class="btn-sm" onclick="exportTableExcel('counts')" title="ייצוא לאקסל">📥 ייצוא</button>
         <button class="btn-sm" onclick="openImportModal('counts')" title="ייבוא מאקסל">📤 ייבוא</button>
-        <button class="btn-sm btn-primary" onclick="openCountModal()">+ ספירה חדשה</button>
+        <button class="btn-sm btn-primary" onclick="openCountModal()" title="הוסף תנועת ספירה חדשה">+ ספירה חדשה</button>
         <span id="cnt-summary" style="font-size:.8rem;font-weight:600;color:var(--fg2);white-space:nowrap"></span>
       </div>
       <!-- toolbar בחירה מרובה ספירות -->
       <div id="cnt-bulk-bar" class="bulk-bar" style="display:none;background:var(--accent-lt);border:1px solid var(--accent);border-radius:var(--rs);padding:8px 14px;margin-bottom:8px;align-items:center;gap:10px;flex-wrap:wrap">
         <span id="cnt-bulk-count" style="font-size:.84rem;font-weight:700;color:var(--accent)"></span>
-        <button class="btn-sm" onclick="cntBulkUpdateDate()">📅 עדכן תאריך</button>
-        <button class="btn-sm" onclick="cntBulkUpdateQty()">🔢 עדכן כמות</button>
-        <button class="btn-sm" style="background:#e8f5e9;border-color:#4caf50;color:#2e7d32" onclick="cntBulkMoveToSupply()">↔ העבר לאספקות</button>
-        <button class="btn-sm btn-danger" onclick="cntBulkDelete()">🗑️ מחק נבחרים</button>
-        <button class="btn-sm" onclick="cntClearSelection()" style="margin-right:auto">✕ בטל בחירה</button>
+        <button class="btn-sm" onclick="cntBulkUpdateDate()" title="שנה תאריך לכל הספירות שנבחרו">📅 עדכן תאריך</button>
+        <button class="btn-sm" onclick="cntBulkUpdateQty()" title="שנה כמות לכל הספירות שנבחרו">🔢 עדכן כמות</button>
+        <button class="btn-sm" style="background:#e8f5e9;border-color:#4caf50;color:#2e7d32" onclick="cntBulkMoveToSupply()" title="העבר את הספירות שנבחרו ללשונית אספקות">↔ העבר לאספקות</button>
+        <button class="btn-sm btn-danger" onclick="cntBulkDelete()" title="מחק את הספירות שנבחרו לצמיתות">🗑️ מחק נבחרים</button>
+        <button class="btn-sm" onclick="cntClearSelection()" style="margin-right:auto" title="בטל את כל הבחירות">✕ בטל בחירה</button>
       </div>
       <div class="card"><div class="tbl-wrap">
         <table>
@@ -1729,7 +1739,7 @@ function _renderThead(tableId, columns, hasCheckbox, checkAllFn) {
   const sorts = _sortState[tableId] || [];
   let html = '<tr>';
   if (hasCheckbox) {
-    html += '<th style="width:34px"><input type="checkbox" id="' + tableId + '-check-all" onchange="' + checkAllFn + '(this.checked)" title="בחר הכל"></th>';
+    html += '<th style="width:34px"><input type="checkbox" id="' + tableId + '-check-all" onchange="' + checkAllFn + '(this.checked)" title="סמן/בטל את כל השורות"></th>';
   }
   columns.forEach(c => {
     const sortIdx = sorts.findIndex(s => s.col === c.id);
@@ -1739,18 +1749,27 @@ function _renderThead(tableId, columns, hasCheckbox, checkAllFn) {
     const cls = (c.sortable ? ' class="sortable' + (isSorted ? ' sorted' : '') + '"' : '');
     const click = c.sortable ? ' onclick="_toggleSort(\'' + tableId + '\',\'' + c.id + '\',event)"' : '';
     const style = c.style ? ' style="' + c.style + '"' : '';
-    html += '<th' + cls + click + style + '>';
-    if (isSorted && sorts.length > 1) html += '<span class="sort-badge">' + (sortIdx + 1) + '</span>';
+    const tip = c.sortable ? ' title="' + (isSorted ? (sortDir === 'asc' ? 'לחץ לסדר יורד | לחץ שוב להסרת מיון' : 'לחץ להסרת מיון מעמודה זו') : 'לחץ למיון לפי עמודה זו') + '"' : '';
+    html += '<th' + cls + click + style + tip + '>';
+    if (isSorted) html += '<span class="sort-badge">' + (sortIdx + 1) + '</span>';
     html += esc(c.label);
     if (c.sortable) html += '<span class="sort-arrow">' + arrow + '</span>';
     html += '</th>';
   });
-  html += '<th><span class="col-gear" onclick="event.stopPropagation();_openColSettings(\'' + tableId + '\')" title="הגדרת עמודות">&#9881;</span></th></tr>';
+  html += '<th style="width:40px"><span class="col-gear-btn" onclick="event.stopPropagation();_openColSettings(\'' + tableId + '\')" title="הגדרת עמודות: שנה סדר, הסתר או הצג עמודות">&#9881;</span></th></tr>';
   if (sorts.length > 0) {
-    html += '<tr style="background:var(--accent-lt)"><td colspan="' + (columns.length + (hasCheckbox ? 2 : 1)) + '" style="padding:4px 12px;font-size:.74rem;color:var(--accent);border-bottom:1px solid var(--border)">';
-    html += 'מיון: ' + sorts.map((s, i) => '<span style="font-weight:700">' + (i + 1) + '.</span> ' + esc(s.label || s.col) + ' ' + (s.dir === 'asc' ? '&#9650;' : '&#9660;')).join(' &nbsp;|&nbsp; ');
-    html += ' <span style="cursor:pointer;margin-right:8px;font-weight:700;color:var(--err)" onclick="_clearSort(\'' + tableId + '\')" title="נקה מיון">&#10005;</span>';
-    html += '</td></tr>';
+    const colSpan = columns.length + (hasCheckbox ? 2 : 1);
+    html += '<tr><td colspan="' + colSpan + '" style="padding:0;border-bottom:1.5px solid color-mix(in srgb, var(--accent) 20%, transparent)"><div class="sort-info-bar">';
+    html += '<span style="font-weight:700;margin-left:6px">&#9776; מיון פעיל:</span>';
+    sorts.forEach((s, i) => {
+      html += '<span class="sort-chip">';
+      html += '<span class="sort-chip-num">' + (i + 1) + '</span>';
+      html += esc(s.label || s.col) + ' ' + (s.dir === 'asc' ? '&#9650;' : '&#9660;');
+      html += '<span class="sort-chip-remove" onclick="event.stopPropagation();_removeSortLevel(\'' + tableId + '\',' + i + ')" title="הסר מיון זה">&#10005;</span>';
+      html += '</span>';
+    });
+    html += '<button class="sort-clear-btn" onclick="_clearSort(\'' + tableId + '\')" title="נקה את כל המיונים">&#10005; נקה הכל</button>';
+    html += '</div></td></tr>';
   }
   document.getElementById(tableId + '-thead').innerHTML = html;
 }
@@ -1758,25 +1777,27 @@ function _renderThead(tableId, columns, hasCheckbox, checkAllFn) {
 function _toggleSort(tableId, colId, event) {
   const sorts = _sortState[tableId] || [];
   const idx = sorts.findIndex(s => s.col === colId);
-  const colLabel = document.querySelector('#' + tableId + '-thead th.sortable.sorted, #' + tableId + '-thead th.sortable');
   const allCols = _getAllColsForTable(tableId);
   const col = allCols.find(c => c.id === colId);
   const label = col ? col.label : colId;
 
-  if (event && event.shiftKey) {
-    if (idx >= 0) {
-      sorts[idx].dir = sorts[idx].dir === 'asc' ? 'desc' : 'asc';
+  if (idx >= 0) {
+    if (sorts[idx].dir === 'asc') {
+      sorts[idx].dir = 'desc';
     } else {
-      sorts.push({ col: colId, dir: 'asc', label: label });
+      sorts.splice(idx, 1);
     }
   } else {
-    if (idx >= 0 && sorts.length === 1) {
-      sorts[0].dir = sorts[0].dir === 'asc' ? 'desc' : 'asc';
-    } else {
-      sorts.length = 0;
-      sorts.push({ col: colId, dir: 'asc', label: label });
-    }
+    sorts.push({ col: colId, dir: 'asc', label: label });
   }
+  _sortState[tableId] = sorts;
+  _saveColPrefs(tableId);
+  _rerenderTable(tableId);
+}
+
+function _removeSortLevel(tableId, idx) {
+  const sorts = _sortState[tableId] || [];
+  if (idx >= 0 && idx < sorts.length) sorts.splice(idx, 1);
   _sortState[tableId] = sorts;
   _saveColPrefs(tableId);
   _rerenderTable(tableId);
