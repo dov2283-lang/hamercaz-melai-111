@@ -410,21 +410,22 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
           <option value="">כל תתי-הקטגוריות</option>
         </select>
         <select id="sup-date-filter" onchange="renderSupply()"><option value="">כל התאריכים</option></select>
-        <input id="sup-search" placeholder="חיפוש..." oninput="renderSupply()">
+        <select id="sup-supplier-filter" onchange="renderSupply()"><option value="">כל הספקים</option></select>
         <button class="btn-sm" onclick="exportTableExcel('supply')" title="ייצוא לאקסל">📥 ייצוא</button>
         <button class="btn-sm" onclick="openImportModal('supply')" title="ייבוא מאקסל">📤 ייבוא</button>
         <button class="btn-sm btn-primary" onclick="openSupplyModal()">+ אספקה חדשה</button>
+        <span id="sup-summary" style="font-size:.8rem;font-weight:600;color:var(--fg2);white-space:nowrap"></span>
       </div>
       <!-- toolbar בחירה מרובה אספקות -->
       <div id="sup-bulk-bar" class="bulk-bar" style="display:none;background:var(--accent-lt);border:1px solid var(--accent);border-radius:var(--rs);padding:8px 14px;margin-bottom:8px;align-items:center;gap:10px;flex-wrap:wrap">
         <span id="sup-bulk-count" style="font-size:.84rem;font-weight:700;color:var(--accent)"></span>
         <button class="btn-sm" onclick="supBulkUpdateDate()">📅 עדכן תאריך</button>
         <button class="btn-sm" onclick="supBulkUpdateQty()">🔢 עדכן כמות</button>
+        <button class="btn-sm" onclick="supBulkUpdateSupplier()">🏢 עדכן ספק</button>
         <button class="btn-sm" style="background:#e8f5e9;border-color:#4caf50;color:#2e7d32" onclick="supBulkMoveToCounts()">↔ העבר לספירות</button>
         <button class="btn-sm btn-danger" onclick="supBulkDelete()">🗑️ מחק נבחרים</button>
         <button class="btn-sm" onclick="supClearSelection()" style="margin-right:auto">✕ בטל בחירה</button>
       </div>
-      <div id="sup-summary" style="font-size:.84rem;font-weight:600;color:var(--fg2);margin-bottom:6px"></div>
       <div class="card"><div class="tbl-wrap">
         <table>
           <thead><tr>
@@ -448,6 +449,7 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <button class="btn-sm" onclick="exportTableExcel('counts')" title="ייצוא לאקסל">📥 ייצוא</button>
         <button class="btn-sm" onclick="openImportModal('counts')" title="ייבוא מאקסל">📤 ייבוא</button>
         <button class="btn-sm btn-primary" onclick="openCountModal()">+ ספירה חדשה</button>
+        <span id="cnt-summary" style="font-size:.8rem;font-weight:600;color:var(--fg2);white-space:nowrap"></span>
       </div>
       <!-- toolbar בחירה מרובה ספירות -->
       <div id="cnt-bulk-bar" class="bulk-bar" style="display:none;background:var(--accent-lt);border:1px solid var(--accent);border-radius:var(--rs);padding:8px 14px;margin-bottom:8px;align-items:center;gap:10px;flex-wrap:wrap">
@@ -458,7 +460,6 @@ tr:hover td { background: var(--surface2); transition: background .15s; }
         <button class="btn-sm btn-danger" onclick="cntBulkDelete()">🗑️ מחק נבחרים</button>
         <button class="btn-sm" onclick="cntClearSelection()" style="margin-right:auto">✕ בטל בחירה</button>
       </div>
-      <div id="cnt-summary" style="font-size:.84rem;font-weight:600;color:var(--fg2);margin-bottom:6px"></div>
       <div class="card"><div class="tbl-wrap">
         <table>
           <thead><tr>
@@ -2046,9 +2047,9 @@ function supCatFilterChanged() {
     subs.map(s=>`<option value="${s.id}" ${s.id===curSub?'selected':''}>${esc(s.name)}</option>`).join('');
 }
 function renderSupply() {
-  const q = (document.getElementById('sup-search')?.value||'').toLowerCase();
   const filterCat = document.getElementById('sup-cat-filter')?.value||'';
   const filterSubcat = document.getElementById('sup-subcat-filter')?.value||'';
+  const filterSupplier = document.getElementById('sup-supplier-filter')?.value||'';
   let filtered = supply;
   if (filterCat || filterSubcat) {
     filtered = supply.filter(s => {
@@ -2058,6 +2059,7 @@ function renderSupply() {
       return true;
     });
   }
+  // populate dates
   const dates = [...new Set(filtered.map(s => s.date))].sort().reverse();
   const sel = document.getElementById('sup-date-filter');
   if (sel) {
@@ -2065,19 +2067,26 @@ function renderSupply() {
     sel.innerHTML = '<option value="">כל התאריכים</option>' + dates.map(d => '<option value="' + d + '"' + (d===cur?' selected':'') + '>' + fmtDate(d) + '</option>').join('');
     if (cur && !dates.includes(cur)) sel.value = '';
   }
+  // populate suppliers
+  const supIds = [...new Set(filtered.map(s => s.supplier_id).filter(Boolean))];
+  const supSel = document.getElementById('sup-supplier-filter');
+  if (supSel) {
+    const curSup = supSel.value;
+    supSel.innerHTML = '<option value="">כל הספקים</option>' + supIds.map(sid => {
+      const v = getVendor(sid);
+      return v ? '<option value="' + sid + '"' + (sid===curSup?' selected':'') + '>' + esc(v.name) + '</option>' : '';
+    }).join('');
+    if (curSup && !supIds.includes(curSup)) supSel.value = '';
+  }
   const df = sel?.value||'';
   let list = filtered.filter(s => {
     if (df && s.date !== df) return false;
-    if (q) {
-      const p = getProduct(s.product_id);
-      const v = getVendor(s.supplier_id);
-      return (p && p.name.toLowerCase().includes(q)) || (v && v.name.toLowerCase().includes(q));
-    }
+    if (filterSupplier && s.supplier_id !== filterSupplier) return false;
     return true;
   });
   const totalQty = list.reduce((sum, s) => sum + (Number(s.qty)||0), 0);
   const supSummary = document.getElementById('sup-summary');
-  if (supSummary) supSummary.textContent = 'מוצג: ' + list.length + ' שורות | סה"כ כמות: ' + totalQty;
+  if (supSummary) supSummary.textContent = list.length + ' שורות | סה"כ: ' + totalQty;
   const checkAll = document.getElementById('sup-check-all');
   if (checkAll) checkAll.checked = false;
   document.getElementById('sup-bulk-bar').style.display = 'none';
@@ -2126,17 +2135,78 @@ async function supBulkDelete() {
   supply = supply.filter(s => !ids.includes(s.id));
   renderSupply(); renderDashboard();
 }
+function _showSaveConfirmation(mode) {
+  return new Promise(resolve => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:var(--card);border-radius:var(--rs);padding:28px 32px;min-width:300px;max-width:380px;box-shadow:0 8px 32px rgba(0,0,0,.2);text-align:center';
+    const icon = mode === 'duplicate' ? '📋' : '🆕';
+    const actionText = mode === 'duplicate' ? 'שכפול התנועה' : 'פתיחת תנועה חדשה';
+    box.innerHTML = '<div style="font-size:2.2rem;margin-bottom:10px">' + icon + '</div>' +
+      '<div style="font-weight:700;font-size:1.15rem;margin-bottom:6px;color:var(--success, #2e7d32)">נשמר בהצלחה!</div>' +
+      '<div style="color:var(--muted);font-size:.9rem;margin-bottom:18px">הפעולה הבאה: ' + actionText + '</div>' +
+      '<button class="btn btn-primary" style="min-width:120px;padding:10px 24px;font-size:1rem" id="_sc-ok">המשך</button>';
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    document.getElementById('_sc-ok').focus();
+    document.getElementById('_sc-ok').onclick = () => { overlay.remove(); resolve(); };
+  });
+}
+function _showDatePickerOverlay(count) {
+  return new Promise(resolve => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:var(--card);border-radius:var(--rs);padding:24px;min-width:280px;box-shadow:0 8px 32px rgba(0,0,0,.2)';
+    box.innerHTML = '<div style="font-weight:700;font-size:1.05rem;margin-bottom:14px">עדכון תאריך ל-' + count + ' שורות</div>' +
+      '<input type="date" id="_dp-date" style="width:100%;padding:10px;font-size:1rem;border:1.5px solid var(--border);border-radius:var(--rs);margin-bottom:14px" value="' + today() + '">' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="_dp-cancel">ביטול</button><button class="btn btn-primary" id="_dp-ok">עדכן</button></div>';
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    document.getElementById('_dp-date').focus();
+    document.getElementById('_dp-ok').onclick = () => { const v = document.getElementById('_dp-date').value; overlay.remove(); resolve(v||null); };
+    document.getElementById('_dp-cancel').onclick = () => { overlay.remove(); resolve(null); };
+  });
+}
 async function supBulkUpdateDate() {
   const ids = supGetSelected();
   if (!ids.length) return;
-  const newDate = prompt('הזן תאריך חדש (YYYY-MM-DD) עבור ' + ids.length + ' שורות:');
-  if (!newDate || !/^\d{4}-\d{2}-\d{2}$/.test(newDate)) { alert('תאריך לא תקין'); return; }
+  const newDate = await _showDatePickerOverlay(ids.length);
+  if (!newDate) return;
   for (const id of ids) {
     await sb('supply?id=eq.' + id, { method: 'PATCH', body: { date: newDate }, prefer: 'return=minimal' });
     const idx = supply.findIndex(s => s.id === id);
     if (idx >= 0) supply[idx] = { ...supply[idx], date: newDate };
   }
   renderSupply(); renderDashboard();
+  showToast(ids.length + ' שורות עודכנו', 'success');
+}
+async function supBulkUpdateSupplier() {
+  const ids = supGetSelected();
+  if (!ids.length) return;
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center';
+  const box = document.createElement('div');
+  box.style.cssText = 'background:var(--card);border-radius:var(--rs);padding:24px;min-width:280px;box-shadow:0 8px 32px rgba(0,0,0,.2)';
+  box.innerHTML = '<div style="font-weight:700;font-size:1.05rem;margin-bottom:14px">עדכון ספק ל-' + ids.length + ' שורות</div>' +
+    '<select id="_sp-vendor" style="width:100%;padding:10px;font-size:1rem;border:1.5px solid var(--border);border-radius:var(--rs);margin-bottom:14px"><option value="">ללא ספק</option>' +
+    suppliers.map(v => '<option value="' + v.id + '">' + esc(v.name) + '</option>').join('') + '</select>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="_sp-cancel">ביטול</button><button class="btn btn-primary" id="_sp-ok">עדכן</button></div>';
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+  const result = await new Promise(resolve => {
+    document.getElementById('_sp-ok').onclick = () => { const v = document.getElementById('_sp-vendor').value||null; overlay.remove(); resolve(v); };
+    document.getElementById('_sp-cancel').onclick = () => { overlay.remove(); resolve(undefined); };
+  });
+  if (result === undefined) return;
+  for (const id of ids) {
+    await sb('supply?id=eq.' + id, { method: 'PATCH', body: { supplier_id: result }, prefer: 'return=minimal' });
+    const idx = supply.findIndex(s => s.id === id);
+    if (idx >= 0) supply[idx] = { ...supply[idx], supplier_id: result };
+  }
+  renderSupply(); renderDashboard();
+  showToast(ids.length + ' שורות עודכנו', 'success');
 }
 async function supBulkUpdateQty() {
   const ids = supGetSelected();
@@ -2453,9 +2523,9 @@ async function saveSupply(mode) {
     renderSupply(); renderDashboard();
     if (mode === 'duplicate') {
       closeModal('modal-supply');
-      showToast('נשמר בהצלחה', 'success');
+      await _showSaveConfirmation('duplicate');
       openSupplyModal();
-      // שחזר נתונים
+      document.getElementById('sup-modal-title').textContent = 'חלון משוכפל לתנועה קודמת שנשמרה';
       document.getElementById('sup-date').value = snapshot.date;
       document.getElementById('sup-qty').value = snapshot.qty;
       document.getElementById('sup-price').value = snapshot.price;
@@ -2471,8 +2541,9 @@ async function saveSupply(mode) {
       if (snapshot.supplier_id) document.getElementById('sup-vendor').value = snapshot.supplier_id;
     } else if (mode === 'new') {
       closeModal('modal-supply');
-      showToast('נשמר בהצלחה', 'success');
+      await _showSaveConfirmation('new');
       openSupplyModal();
+      document.getElementById('sup-modal-title').textContent = 'תנועה חדשה';
     } else {
       closeModal('modal-supply');
     }
@@ -2581,14 +2652,15 @@ async function cntBulkDelete() {
 async function cntBulkUpdateDate() {
   const ids = cntGetSelected();
   if (!ids.length) return;
-  const newDate = prompt('הזן תאריך חדש (YYYY-MM-DD) עבור ' + ids.length + ' שורות:');
-  if (!newDate || !/^\d{4}-\d{2}-\d{2}$/.test(newDate)) { alert('תאריך לא תקין'); return; }
+  const newDate = await _showDatePickerOverlay(ids.length);
+  if (!newDate) return;
   for (const id of ids) {
     await sb('counts?id=eq.' + id, { method: 'PATCH', body: { date: newDate }, prefer: 'return=minimal' });
     const idx = counts.findIndex(c => c.id === id);
     if (idx >= 0) counts[idx] = { ...counts[idx], date: newDate };
   }
   invalidateSubcatCache(); renderCounts(); renderDashboard();
+  showToast(ids.length + ' שורות עודכנו', 'success');
 }
 async function cntBulkUpdateQty() {
   const ids = cntGetSelected();
@@ -2744,8 +2816,9 @@ async function saveCount(mode) {
     invalidateSubcatCache(); renderCounts(); renderDashboard();
     if (mode === 'duplicate') {
       closeModal('modal-count');
-      showToast('נשמר בהצלחה', 'success');
+      await _showSaveConfirmation('duplicate');
       openCountModal();
+      document.getElementById('cnt-modal-title').textContent = 'חלון משוכפל לתנועה קודמת שנשמרה';
       document.getElementById('cnt-date').value = snapshot.date;
       document.getElementById('cnt-count').value = snapshot.count;
       document.getElementById('cnt-notes').value = snapshot.notes || '';
@@ -2760,8 +2833,9 @@ async function saveCount(mode) {
       if (snapshot.count) document.getElementById('cnt-count').value = snapshot.count;
     } else if (mode === 'new') {
       closeModal('modal-count');
-      showToast('נשמר בהצלחה', 'success');
+      await _showSaveConfirmation('new');
       openCountModal();
+      document.getElementById('cnt-modal-title').textContent = 'תנועה חדשה';
     } else {
       closeModal('modal-count');
     }
