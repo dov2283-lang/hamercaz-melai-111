@@ -146,8 +146,9 @@ th.sortable { cursor: pointer; padding-left: 22px; transition: color .15s, backg
 th.sortable:hover { color: var(--accent); background: var(--accent-lt); }
 th .sort-arrow { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: .65rem; color: var(--fg3); opacity: .4; transition: opacity .15s; }
 th.sorted .sort-arrow { opacity: 1; color: var(--accent); }
-th .col-gear { position: absolute; left: 2px; top: 2px; font-size: .6rem; opacity: 0; cursor: pointer; transition: opacity .2s; }
-th:hover .col-gear { opacity: .6; }
+th .col-gear { font-size: .75rem; opacity: .5; cursor: pointer; transition: opacity .2s; margin-right: 4px; }
+th:hover .col-gear { opacity: 1; }
+.sort-badge { display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--accent);color:#fff;font-size:.6rem;font-weight:700;margin-right:2px;vertical-align:middle; }
 td { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: .86rem; vertical-align: middle; }
 tr:last-child td { border-bottom: none; }
 tr:hover td { background: color-mix(in srgb, var(--accent-lt) 40%, var(--surface)); transition: background .15s; }
@@ -1664,27 +1665,32 @@ function getProductMida(product) {
 // ══════════════════════════════════════════
 const _sortState = {};
 const _colHidden = {};
+const _colOrder = {};
 
 function _loadColPrefs(tableId) {
   try {
     const raw = localStorage.getItem('colPrefs_' + tableId);
     if (raw) {
       const p = JSON.parse(raw);
-      _sortState[tableId] = p.sort || { col: null, dir: 'asc' };
+      const sort = p.sort;
+      _sortState[tableId] = Array.isArray(sort) ? sort : (sort?.col ? [sort] : []);
       _colHidden[tableId] = new Set(p.hidden || []);
+      _colOrder[tableId] = p.order || null;
       return p.order || null;
     }
   } catch(e) {}
-  _sortState[tableId] = _sortState[tableId] || { col: null, dir: 'asc' };
+  _sortState[tableId] = _sortState[tableId] || [];
   _colHidden[tableId] = _colHidden[tableId] || new Set();
+  _colOrder[tableId] = null;
   return null;
 }
 function _saveColPrefs(tableId, order) {
+  if (order !== undefined) _colOrder[tableId] = order;
   try {
     localStorage.setItem('colPrefs_' + tableId, JSON.stringify({
-      sort: _sortState[tableId],
+      sort: _sortState[tableId] || [],
       hidden: [...(_colHidden[tableId] || [])],
-      order: order || null
+      order: _colOrder[tableId] || null
     }));
   } catch(e) {}
 }
@@ -1720,50 +1726,103 @@ function _buildColumns(tableId, fixedCols, detailKeys) {
 }
 
 function _renderThead(tableId, columns, hasCheckbox, checkAllFn) {
-  const sort = _sortState[tableId] || { col: null, dir: 'asc' };
+  const sorts = _sortState[tableId] || [];
   let html = '<tr>';
   if (hasCheckbox) {
     html += '<th style="width:34px"><input type="checkbox" id="' + tableId + '-check-all" onchange="' + checkAllFn + '(this.checked)" title="בחר הכל"></th>';
   }
   columns.forEach(c => {
-    const isSorted = sort.col === c.id;
-    const arrow = isSorted ? (sort.dir === 'asc' ? '&#9650;' : '&#9660;') : '&#8597;';
+    const sortIdx = sorts.findIndex(s => s.col === c.id);
+    const isSorted = sortIdx >= 0;
+    const sortDir = isSorted ? sorts[sortIdx].dir : null;
+    const arrow = isSorted ? (sortDir === 'asc' ? '&#9650;' : '&#9660;') : '&#8597;';
     const cls = (c.sortable ? ' class="sortable' + (isSorted ? ' sorted' : '') + '"' : '');
-    const click = c.sortable ? ' onclick="_toggleSort(\'' + tableId + '\',\'' + c.id + '\')"' : '';
+    const click = c.sortable ? ' onclick="_toggleSort(\'' + tableId + '\',\'' + c.id + '\',event)"' : '';
     const style = c.style ? ' style="' + c.style + '"' : '';
-    html += '<th' + cls + click + style + '>' + esc(c.label);
+    html += '<th' + cls + click + style + '>';
+    if (isSorted && sorts.length > 1) html += '<span class="sort-badge">' + (sortIdx + 1) + '</span>';
+    html += esc(c.label);
     if (c.sortable) html += '<span class="sort-arrow">' + arrow + '</span>';
     html += '</th>';
   });
-  html += '<th>פעולות <span class="col-gear" onclick="event.stopPropagation();_openColSettings(\'' + tableId + '\')">&#9881;</span></th></tr>';
+  html += '<th><span class="col-gear" onclick="event.stopPropagation();_openColSettings(\'' + tableId + '\')" title="הגדרת עמודות">&#9881;</span></th></tr>';
+  if (sorts.length > 0) {
+    html += '<tr style="background:var(--accent-lt)"><td colspan="' + (columns.length + (hasCheckbox ? 2 : 1)) + '" style="padding:4px 12px;font-size:.74rem;color:var(--accent);border-bottom:1px solid var(--border)">';
+    html += 'מיון: ' + sorts.map((s, i) => '<span style="font-weight:700">' + (i + 1) + '.</span> ' + esc(s.label || s.col) + ' ' + (s.dir === 'asc' ? '&#9650;' : '&#9660;')).join(' &nbsp;|&nbsp; ');
+    html += ' <span style="cursor:pointer;margin-right:8px;font-weight:700;color:var(--err)" onclick="_clearSort(\'' + tableId + '\')" title="נקה מיון">&#10005;</span>';
+    html += '</td></tr>';
+  }
   document.getElementById(tableId + '-thead').innerHTML = html;
 }
 
-function _toggleSort(tableId, colId) {
-  const s = _sortState[tableId] || { col: null, dir: 'asc' };
-  if (s.col === colId) s.dir = s.dir === 'asc' ? 'desc' : 'asc';
-  else { s.col = colId; s.dir = 'asc'; }
-  _sortState[tableId] = s;
+function _toggleSort(tableId, colId, event) {
+  const sorts = _sortState[tableId] || [];
+  const idx = sorts.findIndex(s => s.col === colId);
+  const colLabel = document.querySelector('#' + tableId + '-thead th.sortable.sorted, #' + tableId + '-thead th.sortable');
+  const allCols = _getAllColsForTable(tableId);
+  const col = allCols.find(c => c.id === colId);
+  const label = col ? col.label : colId;
+
+  if (event && event.shiftKey) {
+    if (idx >= 0) {
+      sorts[idx].dir = sorts[idx].dir === 'asc' ? 'desc' : 'asc';
+    } else {
+      sorts.push({ col: colId, dir: 'asc', label: label });
+    }
+  } else {
+    if (idx >= 0 && sorts.length === 1) {
+      sorts[0].dir = sorts[0].dir === 'asc' ? 'desc' : 'asc';
+    } else {
+      sorts.length = 0;
+      sorts.push({ col: colId, dir: 'asc', label: label });
+    }
+  }
+  _sortState[tableId] = sorts;
   _saveColPrefs(tableId);
+  _rerenderTable(tableId);
+}
+
+function _clearSort(tableId) {
+  _sortState[tableId] = [];
+  _saveColPrefs(tableId);
+  _rerenderTable(tableId);
+}
+
+function _rerenderTable(tableId) {
   if (tableId === 'prod') renderProducts();
   else if (tableId === 'sup') renderSupply();
   else if (tableId === 'cnt') renderCounts();
 }
 
+function _getAllColsForTable(tableId) {
+  const fixed = tableId === 'prod' ? _prodFixedCols() : tableId === 'sup' ? _supFixedCols() : _cntFixedCols();
+  const items = tableId === 'prod' ? products : tableId === 'sup' ? supply : counts;
+  const getD = tableId === 'prod' ? (p => p.details) : (item => { const p = getProduct(item.product_id); return item.details && Object.keys(item.details).length ? item.details : p?.details; });
+  const dKeys = _extractDetailKeys(items, getD);
+  const all = [...fixed];
+  dKeys.forEach(k => { if (!all.find(c => c.id === 'detail_' + k)) all.push({ id: 'detail_' + k, label: k, sortable: true, type: 'detail', detailKey: k }); });
+  return all;
+}
+
 function _sortItems(items, tableId, columns, getVal) {
-  const s = _sortState[tableId];
-  if (!s || !s.col) return items;
-  const col = columns.find(c => c.id === s.col);
-  if (!col) return items;
+  const sorts = _sortState[tableId];
+  if (!sorts || !sorts.length) return items;
+  const resolvedSorts = sorts.map(s => ({ ...s, col: columns.find(c => c.id === s.col) })).filter(s => s.col);
+  if (!resolvedSorts.length) return items;
   const sorted = [...items];
-  const dir = s.dir === 'asc' ? 1 : -1;
   sorted.sort((a, b) => {
-    let va = getVal(a, col), vb = getVal(b, col);
-    if (va == null) va = '';
-    if (vb == null) vb = '';
-    const na = Number(va), nb = Number(vb);
-    if (!isNaN(na) && !isNaN(nb) && va !== '' && vb !== '') return (na - nb) * dir;
-    return String(va).localeCompare(String(vb), 'he') * dir;
+    for (const s of resolvedSorts) {
+      const dir = s.dir === 'asc' ? 1 : -1;
+      let va = getVal(a, s.col), vb = getVal(b, s.col);
+      if (va == null) va = '';
+      if (vb == null) vb = '';
+      const na = Number(va), nb = Number(vb);
+      let cmp;
+      if (!isNaN(na) && !isNaN(nb) && va !== '' && vb !== '') cmp = na - nb;
+      else cmp = String(va).localeCompare(String(vb), 'he');
+      if (cmp !== 0) return cmp * dir;
+    }
+    return 0;
   });
   return sorted;
 }
@@ -1774,28 +1833,37 @@ function _openColSettings(tableId) {
   const box = document.createElement('div');
   box.className = 'col-settings-box';
 
-  const allFixed = tableId === 'prod' ? _prodFixedCols() : tableId === 'sup' ? _supFixedCols() : _cntFixedCols();
-  const items = tableId === 'prod' ? products : tableId === 'sup' ? supply : counts;
-  const getD = tableId === 'prod' ? (p => p.details) : (item => { const p = getProduct(item.product_id); return item.details && Object.keys(item.details).length ? item.details : p?.details; });
-  const dKeys = _extractDetailKeys(items, getD);
-  const allCols = [...allFixed];
-  dKeys.forEach(k => { if (!allCols.find(c => c.id === 'detail_' + k)) allCols.push({ id: 'detail_' + k, label: k, sortable: true, type: 'detail', detailKey: k }); });
+  const allCols = _getAllColsForTable(tableId);
+  const savedOrder = _colOrder[tableId];
+  let orderedCols;
+  if (savedOrder && savedOrder.length) {
+    orderedCols = [];
+    savedOrder.forEach(id => {
+      const c = allCols.find(col => col.id === id);
+      if (c) orderedCols.push(c);
+    });
+    allCols.forEach(c => { if (!orderedCols.find(o => o.id === c.id)) orderedCols.push(c); });
+  } else {
+    orderedCols = [...allCols];
+  }
 
   const hidden = _colHidden[tableId] || new Set();
-  let html = '<div style="font-weight:700;font-size:1rem;margin-bottom:12px">הגדרת עמודות</div>';
-  html += '<div style="font-size:.78rem;color:var(--fg3);margin-bottom:10px">גרור לשינוי סדר, סמן להצגה/הסתרה</div>';
+  let html = '<div style="font-weight:700;font-size:1.05rem;margin-bottom:6px">&#9881; הגדרת עמודות</div>';
+  html += '<div style="font-size:.78rem;color:var(--fg3);margin-bottom:12px">גרור לשינוי סדר, סמן להצגה/הסתרה</div>';
   html += '<div id="_cs-list">';
-  allCols.forEach(c => {
+  orderedCols.forEach(c => {
     if (c.id === 'checkbox' || c.id === 'actions') return;
     const checked = !hidden.has(c.id) ? 'checked' : '';
     html += '<div class="col-settings-item" draggable="true" data-col="' + c.id + '">' +
-      '<span style="cursor:grab;color:var(--fg3)">&#9776;</span>' +
-      '<input type="checkbox" ' + checked + ' data-col="' + c.id + '" style="margin:0">' +
-      '<span style="font-size:.85rem">' + esc(c.label) + '</span></div>';
+      '<span style="cursor:grab;color:var(--fg3);font-size:1.1rem">&#9776;</span>' +
+      '<input type="checkbox" ' + checked + ' data-col="' + c.id + '" style="margin:0;width:16px;height:16px;cursor:pointer">' +
+      '<span style="font-size:.88rem;flex:1">' + esc(c.label) + '</span>' +
+      (c.type === 'detail' ? '<span style="font-size:.65rem;background:var(--accent-lt);color:var(--accent);padding:1px 6px;border-radius:4px">פרט</span>' : '') +
+      '</div>';
   });
   html += '</div>';
-  html += '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">' +
-    '<button class="btn-sm" id="_cs-reset">איפוס</button>' +
+  html += '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">' +
+    '<button class="btn-sm" id="_cs-reset" style="margin-left:auto">איפוס</button>' +
     '<button class="btn-sm" id="_cs-cancel">ביטול</button>' +
     '<button class="btn-sm btn-primary" id="_cs-save">שמור</button></div>';
   box.innerHTML = html;
@@ -1806,7 +1874,7 @@ function _openColSettings(tableId) {
   const list = box.querySelector('#_cs-list');
   list.addEventListener('dragstart', e => {
     dragItem = e.target.closest('.col-settings-item');
-    if (dragItem) dragItem.classList.add('dragging');
+    if (dragItem) { dragItem.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; }
   });
   list.addEventListener('dragend', () => { if (dragItem) dragItem.classList.remove('dragging'); dragItem = null; });
   list.addEventListener('dragover', e => {
@@ -1819,22 +1887,24 @@ function _openColSettings(tableId) {
       else list.insertBefore(dragItem, target.nextSibling);
     }
   });
-
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
   box.querySelector('#_cs-cancel').onclick = () => overlay.remove();
   box.querySelector('#_cs-reset').onclick = () => {
     _colHidden[tableId] = new Set();
+    _colOrder[tableId] = null;
     _saveColPrefs(tableId, null);
     overlay.remove();
-    if (tableId === 'prod') renderProducts(); else if (tableId === 'sup') renderSupply(); else renderCounts();
+    _rerenderTable(tableId);
   };
   box.querySelector('#_cs-save').onclick = () => {
     const order = [...list.querySelectorAll('.col-settings-item')].map(el => el.dataset.col);
     const newHidden = new Set();
     list.querySelectorAll('input[type=checkbox]').forEach(cb => { if (!cb.checked) newHidden.add(cb.dataset.col); });
     _colHidden[tableId] = newHidden;
+    _colOrder[tableId] = order;
     _saveColPrefs(tableId, order);
     overlay.remove();
-    if (tableId === 'prod') renderProducts(); else if (tableId === 'sup') renderSupply(); else renderCounts();
+    _rerenderTable(tableId);
   };
 }
 
