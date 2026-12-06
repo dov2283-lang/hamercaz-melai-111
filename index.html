@@ -96,13 +96,17 @@ body {
 .auth-link { font-size: .82rem; color: var(--accent); cursor: pointer; margin-top: 14px; }
 
 /* ── MAIN LAYOUT ── */
-#app { display: none; height: 100%; flex-direction: column; }
+#app { height: 100vh; }
+#app:not(.shown) { display: none; }
+#app.shown { display: grid; grid-template-columns: 220px 1fr; grid-template-rows: auto 1fr auto; }
+#app.shown.sidebar-collapsed { grid-template-columns: 56px 1fr; }
 .top-bar {
   display: flex; align-items: center; gap: 12px;
   padding: 0 max(18px, env(safe-area-inset-left,0px)) 0 max(18px, env(safe-area-inset-right,0px));
   height: 56px; background: linear-gradient(135deg, var(--surface) 50%, var(--accent-lt) 100%); border-bottom: 1px solid var(--border);
   position: sticky; top: env(safe-area-inset-top,0px); z-index: 10;
   flex-shrink: 0; box-shadow: var(--shadow-sm);
+  grid-column: 1 / -1; grid-row: 1;
 }
 body::before {
   content: ""; position: fixed; inset: 0 0 auto;
@@ -120,7 +124,7 @@ body::before {
 .btn-danger { background: var(--err-lt); color: var(--err); border-color: color-mix(in srgb, var(--err) 30%, transparent); }
 .btn-danger:hover { background: var(--err); color: #fff; }
 
-.tabs { display: flex; border-bottom: 2px solid var(--border); background: var(--surface); flex-shrink: 0; overflow-x: auto; }
+.tabs { display: none; border-bottom: 2px solid var(--border); background: var(--surface); flex-shrink: 0; overflow-x: auto; }
 .tab {
   padding: 12px 20px; font-size: .84rem; font-weight: 600; cursor: pointer;
   border-bottom: 2.5px solid transparent; color: var(--fg3); white-space: nowrap;
@@ -129,7 +133,7 @@ body::before {
 .tab:hover { color: var(--fg); background: var(--surface2); }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); background: transparent; }
 
-.main-content { flex: 1; overflow-y: auto; padding: 20px max(16px, env(safe-area-inset-right,0px)) 40px max(16px, env(safe-area-inset-left,0px)); }
+.main-content { grid-column: 2; grid-row: 2; overflow-y: auto; padding: 20px max(16px, env(safe-area-inset-right,0px)) 40px max(16px, env(safe-area-inset-left,0px)); }
 .panel { display: none; }
 .panel.active { display: block; animation: panelFadeIn .25s ease-out; }
 @keyframes panelFadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
@@ -312,6 +316,126 @@ tr:hover td { background: color-mix(in srgb, var(--accent-lt) 40%, var(--surface
 .perm-radio-desc { font-size:.76rem; color:var(--fg2); margin-top:2px; line-height:1.4; }
 .perm-item { display:flex; align-items:center; gap:7px; padding:7px 10px; background:var(--surface2); border-radius:var(--rs); font-size:.84rem; cursor:pointer; }
 .perm-item input[type=checkbox] { accent-color:var(--accent); width:15px; height:15px; }
+
+/* ── SIDEBAR ── */
+.sidebar {
+  grid-column: 1; grid-row: 2;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow-y: auto; overflow-x: hidden;
+  transition: width .25s cubic-bezier(.4,0,.2,1);
+  z-index: 5;
+}
+.sidebar-nav { flex: 1; padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.sidebar-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px; border-radius: var(--rs); cursor: pointer;
+  color: var(--fg2); font-size: .88rem; font-weight: 600;
+  transition: all .15s; text-decoration: none; white-space: nowrap; overflow: hidden;
+}
+.sidebar-item:hover { background: var(--surface2); color: var(--fg); }
+.sidebar-item.active { background: var(--accent-lt); color: var(--accent); font-weight: 700; }
+.sidebar-icon { font-size: 1.1rem; flex-shrink: 0; width: 24px; text-align: center; }
+.sidebar-label { transition: opacity .2s, width .2s; }
+.sidebar-toggle {
+  padding: 12px; text-align: center; border-top: 1px solid var(--border);
+  cursor: pointer; color: var(--fg3); font-size: .9rem; transition: transform .25s;
+}
+.sidebar-toggle:hover { background: var(--surface2); color: var(--fg); }
+.sidebar.collapsed .sidebar-label { opacity: 0; width: 0; overflow: hidden; }
+.sidebar.collapsed .sidebar-toggle { transform: rotate(180deg); }
+.sidebar.collapsed .sidebar-item { justify-content: center; padding: 10px 0; }
+
+/* ── STATUS BAR ── */
+.status-bar {
+  grid-column: 1 / -1; grid-row: 3;
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 6px 18px;
+  background: var(--surface); border-top: 1px solid var(--border);
+  font-size: .76rem; color: var(--fg3);
+}
+.status-item { display: inline-flex; align-items: center; gap: 4px; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+.status-sep { width: 1px; height: 14px; background: var(--border); flex-shrink: 0; }
+
+/* ── THEME TOGGLE ── */
+.theme-toggle {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--surface2); border: 1px solid var(--border);
+  cursor: pointer; font-size: 1.05rem; transition: all .2s;
+}
+.theme-toggle:hover { background: var(--accent-lt); border-color: var(--accent); transform: rotate(20deg) scale(1.1); }
+
+/* ── GLOBAL SEARCH OVERLAY ── */
+.search-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,.5); z-index: 300;
+  align-items: flex-start; justify-content: center; padding-top: 15vh;
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+.search-overlay.open { display: flex; }
+.search-box {
+  background: var(--surface); border-radius: 16px;
+  width: 90%; max-width: 560px; box-shadow: var(--shadow-lg);
+  overflow: hidden; animation: modalSlideIn .2s ease-out;
+}
+.search-input-wrap { display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid var(--border); }
+.search-input-wrap .search-icon { font-size: 1.1rem; color: var(--fg3); margin-left: 8px; }
+.search-box-input {
+  flex: 1; padding: 16px 8px; border: none; font-size: 1.05rem; font-family: inherit;
+  background: transparent; color: var(--fg);
+}
+.search-box-input:focus { outline: none; }
+.search-box-input::placeholder { color: var(--fg3); }
+.search-results { max-height: 50vh; overflow-y: auto; padding: 8px; }
+.search-group-title {
+  font-size: .72rem; font-weight: 700; color: var(--fg3);
+  text-transform: uppercase; letter-spacing: .04em; padding: 8px 12px 4px;
+}
+.search-result-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; border-radius: var(--rs); cursor: pointer; transition: background .1s; font-size: .88rem;
+}
+.search-result-item:hover { background: var(--accent-lt); }
+.search-result-icon { font-size: 1rem; opacity: .7; flex-shrink: 0; }
+.search-result-name { font-weight: 600; flex: 1; }
+.search-result-meta { font-size: .76rem; color: var(--fg3); }
+.search-empty { text-align: center; padding: 24px; color: var(--fg3); font-size: .88rem; }
+.search-hint { padding: 8px 16px; text-align: left; font-size: .72rem; color: var(--fg3); border-top: 1px solid var(--border); }
+
+/* ── SKELETON LOADING ── */
+.skeleton { position: relative; overflow: hidden; background: var(--surface2); border-radius: var(--rs); }
+.skeleton::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--fg) 5%, transparent) 50%, transparent 100%);
+  animation: skeletonShimmer 1.5s infinite;
+}
+@keyframes skeletonShimmer { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
+.skeleton-row { display: flex; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.skeleton-cell { height: 14px; border-radius: 4px; }
+.skeleton-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px,1fr)); gap: 12px; }
+.skeleton-tile { height: 80px; border-radius: var(--r); }
+
+/* ── INLINE EDIT ── */
+.inline-edit-input {
+  width: 100%; padding: 4px 8px; border: 2px solid var(--accent);
+  border-radius: 4px; background: var(--surface); color: var(--fg);
+  font-size: inherit; font-family: inherit;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); outline: none;
+}
+td[data-editable] { cursor: cell; }
+td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, var(--surface)) !important; }
+
+/* ── RESPONSIVE: MOBILE ── */
+@media (max-width: 768px) {
+  #app.shown { grid-template-columns: 1fr !important; grid-template-rows: auto auto 1fr auto; }
+  .sidebar { display: none !important; }
+  .tabs { display: flex !important; grid-column: 1; grid-row: 2; }
+  .main-content { grid-column: 1 !important; grid-row: 3; }
+  .status-bar { grid-row: 4; }
+}
 </style>
 
 <!-- AUTH SCREEN -->
@@ -346,6 +470,8 @@ tr:hover td { background: color-mix(in srgb, var(--accent-lt) 40%, var(--surface
   <div class="top-bar">
     <div class="top-title">המרכז מלאי</div>
     <span class="top-user" id="top-user-name"></span>
+    <button class="btn-sm" onclick="openGlobalSearch()" title="חיפוש גלובלי (Ctrl+K)" style="font-size:.82rem;padding:6px 12px">🔍 <span class="kbd" style="margin:0">Ctrl+K</span></button>
+    <span class="theme-toggle" id="theme-toggle-btn" onclick="toggleTheme()" title="עבור למצב כהה">🌙</span>
     <button class="btn-sm" onclick="openGuide()" title="הדרכה למשתמש" style="background:var(--accent-lt);color:var(--accent);border-color:var(--accent)">❓ הדרכה</button>
     <button class="btn-sm" onclick="signOut()" title="התנתק מהמערכת">יציאה</button>
   </div>
@@ -359,6 +485,19 @@ tr:hover td { background: color-mix(in srgb, var(--accent-lt) 40%, var(--surface
     <div class="tab" onclick="showTab('suppliers')" title="ניהול רשימת הספקים">ספקים</div>
     <div class="tab" id="tab-admin-btn" onclick="showTab('admin')" style="display:none" title="ניהול משתמשים והרשאות">ניהול משתמשים</div>
   </div>
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-nav">
+      <a class="sidebar-item active" onclick="showTab('dashboard')" data-tab="dashboard" title="סקירה כללית של המלאי"><span class="sidebar-icon">📊</span><span class="sidebar-label">לוח בקרה</span></a>
+      <a class="sidebar-item" onclick="showTab('products')" data-tab="products" title="ניהול רשימת המוצרים"><span class="sidebar-icon">📦</span><span class="sidebar-label">מוצרים</span></a>
+      <a class="sidebar-item" onclick="showTab('supply')" data-tab="supply" title="תנועות כניסת סחורה"><span class="sidebar-icon">🚚</span><span class="sidebar-label">אספקות</span></a>
+      <a class="sidebar-item" onclick="showTab('counts')" data-tab="counts" title="ספירות מלאי פיזיות"><span class="sidebar-icon">📋</span><span class="sidebar-label">ספירות</span></a>
+      <a class="sidebar-item" onclick="showTab('reports')" data-tab="reports" title="דוחות מלאי ומכירות"><span class="sidebar-icon">📈</span><span class="sidebar-label">דוחות</span></a>
+      <a class="sidebar-item" onclick="showTab('categories')" data-tab="categories" id="sidebar-categories-btn" title="ניהול קטגוריות"><span class="sidebar-icon">🏷️</span><span class="sidebar-label">קטגוריות</span></a>
+      <a class="sidebar-item" onclick="showTab('suppliers')" data-tab="suppliers" title="ניהול רשימת הספקים"><span class="sidebar-icon">👥</span><span class="sidebar-label">ספקים</span></a>
+      <a class="sidebar-item" onclick="showTab('admin')" data-tab="admin" id="sidebar-admin-btn" style="display:none" title="ניהול משתמשים"><span class="sidebar-icon">⚙️</span><span class="sidebar-label">ניהול משתמשים</span></a>
+    </div>
+    <div class="sidebar-toggle" onclick="toggleSidebar()" title="כווץ/הרחב תפריט">◀</div>
+  </nav>
   <div class="main-content">
 
     <!-- DASHBOARD -->
@@ -367,7 +506,7 @@ tr:hover td { background: color-mix(in srgb, var(--accent-lt) 40%, var(--surface
         <span>לוח בקרה</span>
         <button class="btn-sm" onclick="openInsights()" style="background:linear-gradient(135deg,#3b5bdb,#7048e8);color:#fff;border:none;font-size:.82rem;padding:6px 14px">💡 תובנות חכמות</button>
       </div>
-      <div class="tiles" id="dash-tiles"></div>
+      <div class="tiles" id="dash-tiles"><div class="skeleton skeleton-tile"></div><div class="skeleton skeleton-tile"></div><div class="skeleton skeleton-tile"></div><div class="skeleton skeleton-tile"></div><div class="skeleton skeleton-tile"></div></div>
       <!-- טווח מכירות -->
       <div class="card" style="margin-bottom:16px">
         <div class="card-hd">📈 מכירות בטווח</div>
@@ -566,14 +705,40 @@ tr:hover td { background: color-mix(in srgb, var(--accent-lt) 40%, var(--surface
         <button class="btn-sm btn-primary" onclick="openInviteModal()">+ הזמן משתמש</button>
       </div>
       <div class="card" style="margin-bottom:12px"><div class="card-body">
-        <div id="users-list"><div class="spinner">טוען...</div></div>
+        <div id="users-list"><div class="skeleton-row"><div class="skeleton skeleton-cell" style="width:30%"></div><div class="skeleton skeleton-cell" style="width:20%"></div><div class="skeleton skeleton-cell" style="width:15%"></div></div><div class="skeleton-row"><div class="skeleton skeleton-cell" style="width:25%"></div><div class="skeleton skeleton-cell" style="width:20%"></div><div class="skeleton skeleton-cell" style="width:18%"></div></div></div>
       </div></div>
       <!-- הזמנות ממתינות -->
       <div class="card"><div class="card-hd">הזמנות ממתינות</div><div class="card-body">
-        <div id="invites-list"><div class="spinner">טוען...</div></div>
+        <div id="invites-list"><div class="skeleton-row"><div class="skeleton skeleton-cell" style="width:35%"></div><div class="skeleton skeleton-cell" style="width:20%"></div></div></div>
       </div></div>
     </div>
 
+  </div>
+  <div class="status-bar" id="status-bar">
+    <span class="status-item"><span class="status-dot"></span> מחובר</span>
+    <span class="status-sep"></span>
+    <span class="status-item" id="status-products">📦 0 מוצרים</span>
+    <span class="status-sep"></span>
+    <span class="status-item" id="status-stock">📊 0 יחידות במלאי</span>
+    <span class="status-sep"></span>
+    <span class="status-item" id="status-today-supply">🚚 0 אספקות היום</span>
+    <span class="status-sep"></span>
+    <span class="status-item" id="status-last-action">⏱️ —</span>
+  </div>
+</div>
+
+<!-- GLOBAL SEARCH -->
+<div class="search-overlay" id="search-overlay" onclick="if(event.target===this)closeGlobalSearch()">
+  <div class="search-box">
+    <div class="search-input-wrap">
+      <span class="search-icon">🔍</span>
+      <input class="search-box-input" id="global-search-input" placeholder="חיפוש מוצרים, אספקות, ספקים, קטגוריות..." oninput="onGlobalSearch(this.value)" autocomplete="off">
+      <span class="kbd" style="margin-right:auto">Esc</span>
+    </div>
+    <div class="search-results" id="global-search-results">
+      <div class="search-empty">הקלד לחיפוש...</div>
+    </div>
+    <div class="search-hint"><span class="kbd">Ctrl</span>+<span class="kbd">K</span> לפתיחה מהירה &nbsp;|&nbsp; <span class="kbd">↑↓</span> ניווט &nbsp;|&nbsp; <span class="kbd">Enter</span> בחירה</div>
   </div>
 </div>
 
@@ -1145,19 +1310,24 @@ async function onSignIn() {
   document.getElementById('top-user-name').textContent = currentDbUser?.full_name || me.email;
   if (currentDbUser?.role === 'owner') {
     document.getElementById('tab-admin-btn').style.display = '';
+    document.getElementById('sidebar-admin-btn').style.display = '';
   }
   // Show categories tab only for users with structure permissions (or owner)
   const hasCatPerm = isOwner() || currentDbUser?.can_add_categories === true || currentDbUser?.can_add_subcategories === true;
   document.getElementById('tab-categories-btn').style.display = hasCatPerm ? '' : 'none';
+  document.getElementById('sidebar-categories-btn').style.display = hasCatPerm ? '' : 'none';
   document.getElementById('auth-screen').style.display = 'none';
-  document.getElementById('app').style.display = 'flex';
+  document.getElementById('app').classList.add('shown');
+  initTheme();
+  initSidebar();
   await loadAll();
   renderDashboard();
+  updateStatusBar();
 }
 
 function signOut() {
   currentSession = null; currentUser = null; currentDbUser = null;
-  document.getElementById('app').style.display = 'none';
+  document.getElementById('app').classList.remove('shown');
   document.getElementById('auth-screen').style.display = 'flex';
 }
 
@@ -1392,8 +1562,10 @@ function currentStock(productId) { return stockAt(productId, '9999-12-31'); }
 // ══════════════════════════════════════════
 function showTab(name) {
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.sidebar-item').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.querySelector('.tab[onclick="showTab(\'' + name + '\')"]')?.classList.add('active');
+  document.querySelector('.sidebar-item[data-tab="' + name + '"]')?.classList.add('active');
   document.getElementById('tab-' + name)?.classList.add('active');
   if (name === 'dashboard') renderDashboard();
   else if (name === 'products') renderProducts();
@@ -1541,6 +1713,7 @@ function renderDashboard() {
   // אתחול חיפוש
   initDashSearch();
   renderDashSearch();
+  updateStatusBar();
 }
 
 function initDashSearch() {
@@ -2037,11 +2210,11 @@ function renderProducts() {
         row += '<td style="text-align:center;font-weight:600">' + esc(String(val || '—')) + '</td>';
       } else {
         switch(col.id) {
-          case 'name': row += '<td><strong>' + esc(p.name) + '</strong>' + (inactive ? ' <span style="font-size:.7rem;background:var(--surface2);color:var(--fg3);padding:1px 6px;border-radius:8px;border:1px solid var(--border)">לא פעיל</span>' : '') + '</td>'; break;
-          case 'barcode': row += '<td style="font-size:.8rem;direction:ltr">' + esc(p.barcode||'—') + '</td>'; break;
+          case 'name': row += '<td' + (canEdit ? ' data-editable ondblclick="startInlineEdit(this,\'' + p.id + '\',\'name\')" title="לחץ פעמיים לעריכה מהירה"' : '') + '><strong>' + esc(p.name) + '</strong>' + (inactive ? ' <span style="font-size:.7rem;background:var(--surface2);color:var(--fg3);padding:1px 6px;border-radius:8px;border:1px solid var(--border)">לא פעיל</span>' : '') + '</td>'; break;
+          case 'barcode': row += '<td' + (canEdit ? ' data-editable ondblclick="startInlineEdit(this,\'' + p.id + '\',\'barcode\')" title="לחץ פעמיים לעריכה מהירה"' : '') + ' style="font-size:.8rem;direction:ltr">' + esc(p.barcode||'—') + '</td>'; break;
           case 'category': row += '<td>' + catBadge(p.category_id) + '</td>'; break;
           case 'subcategory': row += '<td style="font-size:.8rem;color:var(--fg2)">' + esc(sub?.name||'—') + '</td>'; break;
-          case 'price': row += '<td class="tbl-num">' + fmtMoney(p.price) + '</td>'; break;
+          case 'price': row += '<td class="tbl-num"' + (canEdit ? ' data-editable ondblclick="startInlineEdit(this,\'' + p.id + '\',\'price\')" title="לחץ פעמיים לעריכה מהירה"' : '') + '>' + fmtMoney(p.price) + '</td>'; break;
           case 'stock': row += '<td class="tbl-num" style="font-weight:700;color:' + (inactive?'var(--fg3)':(stk===0?'var(--err)':'var(--ok)')) + '">' + stk + '</td>'; break;
         }
       }
@@ -5667,4 +5840,221 @@ async function importConfirm() {
   document.getElementById('import-done-sub').textContent = failed ? `${failed} שורות נכשלו` : 'כל הנתונים נשמרו';
   importGoStep(4);
 }
+
+// ══════════════════════════════════════════
+//  THEME TOGGLE
+// ══════════════════════════════════════════
+function toggleTheme() {
+  const root = document.documentElement;
+  const current = root.getAttribute('data-theme');
+  const next = (!current || current === 'light') ? 'dark' : 'light';
+  root.setAttribute('data-theme', next);
+  try { localStorage.setItem('_theme', next); } catch(e) {}
+  updateThemeIcon();
+}
+function initTheme() {
+  try {
+    const saved = localStorage.getItem('_theme');
+    if (saved) document.documentElement.setAttribute('data-theme', saved);
+  } catch(e) {}
+  updateThemeIcon();
+}
+function updateThemeIcon() {
+  const btn = document.getElementById('theme-toggle-btn');
+  if (!btn) return;
+  const theme = document.documentElement.getAttribute('data-theme');
+  btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  btn.title = theme === 'dark' ? 'עבור למצב בהיר' : 'עבור למצב כהה';
+}
+
+// ══════════════════════════════════════════
+//  SIDEBAR
+// ══════════════════════════════════════════
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const app = document.getElementById('app');
+  sidebar.classList.toggle('collapsed');
+  app.classList.toggle('sidebar-collapsed');
+  try { localStorage.setItem('_sidebarCollapsed', sidebar.classList.contains('collapsed') ? '1' : '0'); } catch(e) {}
+}
+function initSidebar() {
+  try {
+    if (localStorage.getItem('_sidebarCollapsed') === '1') {
+      document.getElementById('sidebar')?.classList.add('collapsed');
+      document.getElementById('app')?.classList.add('sidebar-collapsed');
+    }
+  } catch(e) {}
+}
+
+// ══════════════════════════════════════════
+//  STATUS BAR
+// ══════════════════════════════════════════
+let _lastActionTime = null;
+function updateStatusBar() {
+  const totalProd = products.length;
+  const totalStock = products.reduce((s, p) => s + currentStock(p.id), 0);
+  const today = new Date().toISOString().slice(0, 10);
+  const todaySupply = supply.filter(s => s.date === today).length;
+  const el1 = document.getElementById('status-products');
+  const el2 = document.getElementById('status-stock');
+  const el3 = document.getElementById('status-today-supply');
+  const el4 = document.getElementById('status-last-action');
+  if (el1) el1.textContent = '📦 ' + totalProd + ' מוצרים';
+  if (el2) el2.textContent = '📊 ' + totalStock.toLocaleString('he-IL') + ' יחידות במלאי';
+  if (el3) el3.textContent = '🚚 ' + todaySupply + ' אספקות היום';
+  if (el4 && _lastActionTime) {
+    const diff = Math.floor((Date.now() - _lastActionTime) / 1000);
+    if (diff < 60) el4.textContent = '⏱️ פעולה אחרונה: כעת';
+    else if (diff < 3600) el4.textContent = '⏱️ לפני ' + Math.floor(diff / 60) + ' דק\'';
+    else el4.textContent = '⏱️ לפני ' + Math.floor(diff / 3600) + ' שעות';
+  }
+}
+function markAction() {
+  _lastActionTime = Date.now();
+  updateStatusBar();
+}
+
+// ══════════════════════════════════════════
+//  GLOBAL SEARCH (Ctrl+K)
+// ══════════════════════════════════════════
+function openGlobalSearch() {
+  const overlay = document.getElementById('search-overlay');
+  overlay.classList.add('open');
+  const input = document.getElementById('global-search-input');
+  input.value = '';
+  input.focus();
+  document.getElementById('global-search-results').innerHTML = '<div class="search-empty">הקלד לחיפוש...</div>';
+}
+function closeGlobalSearch() {
+  document.getElementById('search-overlay').classList.remove('open');
+}
+function onGlobalSearch(q) {
+  q = (q || '').trim().toLowerCase();
+  const container = document.getElementById('global-search-results');
+  if (!q) { container.innerHTML = '<div class="search-empty">הקלד לחיפוש...</div>'; return; }
+  let html = '';
+  const prodResults = products.filter(p =>
+    (p.name || '').toLowerCase().includes(q) || (p.barcode || '').toLowerCase().includes(q)
+  ).slice(0, 8);
+  if (prodResults.length) {
+    html += '<div class="search-group-title">📦 מוצרים</div>';
+    prodResults.forEach(p => {
+      const stk = currentStock(p.id);
+      const cat = categories.find(c => c.id === p.category_id);
+      html += '<div class="search-result-item" onclick="closeGlobalSearch();showTab(\'products\');setTimeout(()=>{document.getElementById(\'prod-search\').value=' + JSON.stringify(p.name) + ';renderProducts()},100)">';
+      html += '<span class="search-result-icon">📦</span>';
+      html += '<span class="search-result-name">' + esc(p.name) + '</span>';
+      html += '<span class="search-result-meta">' + esc(cat?.name || '') + ' | מלאי: ' + stk + '</span>';
+      html += '</div>';
+    });
+  }
+  const supResults = suppliers.filter(s => (s.name || '').toLowerCase().includes(q)).slice(0, 5);
+  if (supResults.length) {
+    html += '<div class="search-group-title">👥 ספקים</div>';
+    supResults.forEach(s => {
+      html += '<div class="search-result-item" onclick="closeGlobalSearch();showTab(\'suppliers\')">';
+      html += '<span class="search-result-icon">👥</span>';
+      html += '<span class="search-result-name">' + esc(s.name) + '</span>';
+      html += '</div>';
+    });
+  }
+  const catResults = categories.filter(c => (c.name || '').toLowerCase().includes(q)).slice(0, 5);
+  if (catResults.length) {
+    html += '<div class="search-group-title">🏷️ קטגוריות</div>';
+    catResults.forEach(c => {
+      const count = products.filter(p => p.category_id === c.id).length;
+      html += '<div class="search-result-item" onclick="closeGlobalSearch();showTab(\'categories\')">';
+      html += '<span class="search-result-icon">🏷️</span>';
+      html += '<span class="search-result-name">' + esc(c.name) + '</span>';
+      html += '<span class="search-result-meta">' + count + ' מוצרים</span>';
+      html += '</div>';
+    });
+  }
+  if (!html) html = '<div class="search-empty">לא נמצאו תוצאות עבור "' + esc(q) + '"</div>';
+  container.innerHTML = html;
+}
+document.addEventListener('keydown', function(e) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+    e.preventDefault();
+    const overlay = document.getElementById('search-overlay');
+    if (overlay.classList.contains('open')) closeGlobalSearch();
+    else openGlobalSearch();
+  }
+  if (e.key === 'Escape') {
+    const overlay = document.getElementById('search-overlay');
+    if (overlay && overlay.classList.contains('open')) closeGlobalSearch();
+  }
+});
+
+// ══════════════════════════════════════════
+//  SKELETON LOADING HELPER
+// ══════════════════════════════════════════
+function showSkeleton(elementId, type) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  if (type === 'tiles') {
+    el.innerHTML = '<div class="skeleton-tiles">' + Array(5).fill('<div class="skeleton skeleton-tile"></div>').join('') + '</div>';
+  } else if (type === 'table') {
+    el.innerHTML = Array(6).fill(
+      '<div class="skeleton-row"><div class="skeleton skeleton-cell" style="width:30%"></div><div class="skeleton skeleton-cell" style="width:20%"></div><div class="skeleton skeleton-cell" style="width:15%"></div><div class="skeleton skeleton-cell" style="width:10%"></div></div>'
+    ).join('');
+  } else {
+    el.innerHTML = '<div style="padding:24px"><div class="skeleton" style="height:16px;width:60%;margin-bottom:12px"></div><div class="skeleton" style="height:14px;width:80%;margin-bottom:8px"></div><div class="skeleton" style="height:14px;width:40%"></div></div>';
+  }
+}
+
+// ══════════════════════════════════════════
+//  INLINE TABLE EDITING
+// ══════════════════════════════════════════
+let _inlineEditing = false;
+function startInlineEdit(td, productId, field) {
+  if (_inlineEditing) return;
+  _inlineEditing = true;
+  const currentText = td.textContent.trim();
+  const originalHtml = td.innerHTML;
+  const input = document.createElement('input');
+  input.className = 'inline-edit-input';
+  if (field === 'price') {
+    input.type = 'number';
+    input.step = '0.01';
+    input.value = currentText.replace(/[^\d.,-]/g, '') || '0';
+  } else {
+    input.value = currentText === '—' ? '' : currentText;
+  }
+  td.innerHTML = '';
+  td.appendChild(input);
+  input.focus();
+  input.select();
+  function finish(save) {
+    if (!_inlineEditing) return;
+    _inlineEditing = false;
+    if (!save) { td.innerHTML = originalHtml; return; }
+    const newVal = input.value.trim();
+    if (field === 'price' && fmtMoney(parseFloat(newVal) || 0) === currentText) { td.innerHTML = originalHtml; return; }
+    if (field !== 'price' && (newVal === currentText || (newVal === '' && currentText === '—'))) { td.innerHTML = originalHtml; return; }
+    td.innerHTML = '<span style="color:var(--fg3)">שומר...</span>';
+    const data = {};
+    if (field === 'name') data.name = newVal || currentText;
+    else if (field === 'price') data.price = parseFloat(newVal) || 0;
+    else if (field === 'barcode') data.barcode = newVal;
+    sb('products?id=eq.' + productId, { method: 'PATCH', body: data }).then(() => {
+      const prod = products.find(p => p.id === productId);
+      if (prod) Object.assign(prod, data);
+      showToast('עודכן בהצלחה', 'success');
+      markAction();
+      renderProducts();
+    }).catch(e => {
+      showToast('שגיאה בעדכון: ' + e.message, 'err');
+      td.innerHTML = originalHtml;
+    });
+  }
+  input.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    if (e.key === 'Escape') { finish(false); }
+  });
+  input.addEventListener('blur', function() { if (_inlineEditing) finish(true); });
+}
+
+// Theme init on page load
+initTheme();
 </script>
