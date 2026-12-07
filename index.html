@@ -133,9 +133,16 @@ body::before {
 .tab:hover { color: var(--fg); background: var(--surface2); }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); background: transparent; }
 
-.main-content { grid-column: 2; grid-row: 2; overflow-y: auto; padding: 20px max(16px, env(safe-area-inset-right,0px)) 40px max(16px, env(safe-area-inset-left,0px)); }
+.main-content { grid-column: 2; grid-row: 2; overflow: hidden; padding: 12px max(16px, env(safe-area-inset-right,0px)) 8px max(16px, env(safe-area-inset-left,0px)); display: flex; flex-direction: column; }
 .panel { display: none; }
-.panel.active { display: block; animation: panelFadeIn .25s ease-out; }
+.panel.active { display: flex; flex-direction: column; animation: panelFadeIn .25s ease-out; flex: 1; min-height: 0; }
+#tab-dashboard.active, #tab-categories.active, #tab-admin.active { overflow-y: auto; }
+#tab-products.active, #tab-supply.active, #tab-counts.active, #tab-reports.active, #tab-suppliers.active { overflow: hidden; }
+.panel.active > .card:last-of-type { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.panel.active > .card:last-of-type > .tbl-wrap { flex: 1; overflow-y: auto; }
+.panel.active > #rp-table { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.panel.active > #rp-table > .card { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.panel.active > #rp-table > .card > .tbl-wrap { flex: 1; overflow-y: auto; }
 @keyframes panelFadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
 
 /* ── CARDS / TABLES ── */
@@ -145,7 +152,7 @@ body::before {
 .card-body { padding: 18px; }
 .tbl-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; min-width: 500px; }
-th { padding: 10px 12px; text-align: right; font-size: .77rem; font-weight: 700; color: var(--fg3); background: var(--surface2); border-bottom: 2px solid var(--border); white-space: nowrap; position: relative; user-select: none; }
+th { padding: 6px 8px; text-align: center; font-size: .74rem; font-weight: 700; color: var(--fg3); background: var(--surface2); border-bottom: 2px solid var(--border); white-space: nowrap; position: relative; user-select: none; }
 th.sortable { cursor: pointer; padding-left: 22px; transition: color .15s, background .15s; }
 th.sortable:hover { color: var(--accent); background: var(--accent-lt); }
 th .sort-arrow { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: .8rem; color: var(--fg3); opacity: .6; transition: all .2s; }
@@ -163,10 +170,10 @@ th .col-gear-btn:hover { background:var(--accent);color:#fff;transform:rotate(45
 .sort-info-bar .sort-chip .sort-chip-remove:hover { opacity:1; }
 .sort-clear-btn { cursor:pointer;background:var(--err-lt);color:var(--err);border:1px solid color-mix(in srgb, var(--err) 25%, transparent);border-radius:var(--rs);padding:2px 10px;font-size:.72rem;font-weight:700;transition:all .15s;font-family:inherit; }
 .sort-clear-btn:hover { background:var(--err);color:#fff; }
-td { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: .86rem; vertical-align: middle; }
+td { padding: 5px 8px; border-bottom: 1px solid var(--border); font-size: .82rem; vertical-align: middle; text-align: center; }
 tr:last-child td { border-bottom: none; }
 tr:hover td { background: color-mix(in srgb, var(--accent-lt) 40%, var(--surface)); transition: background .15s; }
-.tbl-num { text-align: left; font-variant-numeric: tabular-nums; direction: ltr; }
+.tbl-num { text-align: center; font-variant-numeric: tabular-nums; direction: ltr; }
 .col-settings-overlay { position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center; }
 .col-settings-box { background:var(--surface);border-radius:var(--r);padding:20px;min-width:280px;max-width:380px;max-height:80vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.2); }
 .col-settings-item { display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--rs);margin-bottom:4px;background:var(--surface);cursor:grab;transition:background .15s; }
@@ -175,17 +182,14 @@ tr:hover td { background: color-mix(in srgb, var(--accent-lt) 40%, var(--surface
 
 /* ── FBAR ── */
 .fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 0;
-  position: sticky; top: 0; z-index: 20; background: var(--bg); padding: 12px 16px 10px;
-  border-bottom: 2px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,.06);
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  background: color-mix(in srgb, var(--bg) 92%, transparent); }
+  padding: 8px 0 8px; flex-shrink: 0; }
 .fbar input, .fbar select {
   padding: 8px 12px; border: 1.5px solid var(--border); border-radius: var(--rs);
   background: var(--surface); color: var(--fg); font-size: .85rem; font-family: inherit;
   transition: border-color var(--transition), box-shadow var(--transition);
 }
 .fbar input:focus, .fbar select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
-.bulk-bar { position:sticky; top:52px; z-index:19; }
+.bulk-bar { flex-shrink:0; }
 .fbar-toggle { display:none; background:var(--surface); border:1px solid var(--border); border-radius:var(--rs); padding:5px 10px; font-size:.8rem; cursor:pointer; font-family:inherit; color:var(--fg2); }
 @media (max-width:640px) {
   .fbar { flex-wrap:wrap; }
@@ -433,7 +437,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
   #app.shown { grid-template-columns: 1fr !important; grid-template-rows: auto auto 1fr auto; }
   .sidebar { display: none !important; }
   .tabs { display: flex !important; grid-column: 1; grid-row: 2; }
-  .main-content { grid-column: 1 !important; grid-row: 3; }
+  .main-content { grid-column: 1 !important; grid-row: 3; overflow: hidden !important; }
   .status-bar { grid-row: 4; }
 }
 </style>
@@ -559,7 +563,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
         </select>
         <button class="btn-sm btn-primary" onclick="openProductModal()" title="הוסף מוצר חדש למערכת">+ מוצר חדש</button>
       </div>
-      <div id="prod-summary-bar" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:6px 14px;margin-bottom:8px;font-size:.85rem;color:var(--fg2);text-align:center"></div>
+      <div id="prod-summary-bar" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:4px 14px;margin-bottom:6px;font-size:.82rem;color:var(--fg2);text-align:center;flex-shrink:0"></div>
       <!-- סרגל פעולות אצווה -->
       <div id="prod-bulk-bar" class="bulk-bar" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:8px 14px;margin-bottom:8px;align-items:center;gap:10px;flex-wrap:wrap">
         <span id="prod-bulk-count" style="font-size:.85rem;font-weight:600;color:var(--fg)"></span>
@@ -593,7 +597,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
         <button class="btn-sm" onclick="exportTableExcel('supply')" title="ייצוא לאקסל">📥 ייצוא</button>
         <button class="btn-sm" onclick="openImportModal('supply')" title="ייבוא מאקסל">📤 ייבוא</button>
         <button class="btn-sm btn-primary" onclick="openSupplyModal()" title="הוסף תנועת אספקה חדשה">+ אספקה חדשה</button>
-        <span id="sup-summary" style="font-size:.8rem;font-weight:600;color:var(--fg2);white-space:nowrap"></span>
+        <span id="sup-summary" style="font-size:.78rem;font-weight:600;color:var(--fg2);white-space:nowrap"></span>
       </div>
       <!-- toolbar בחירה מרובה אספקות -->
       <div id="sup-bulk-bar" class="bulk-bar" style="display:none;background:var(--accent-lt);border:1px solid var(--accent);border-radius:var(--rs);padding:8px 14px;margin-bottom:8px;align-items:center;gap:10px;flex-wrap:wrap">
@@ -664,11 +668,16 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
       </div>
       <div id="rp-tip" style="display:none;margin:8px 0;padding:8px 14px;background:var(--accent-lt);border-radius:var(--rs);font-size:.8rem;color:var(--accent)">💡 לצפייה בנתונים מדויקים יותר, מומלץ לבחור גם תת-קטגוריה</div>
       <div id="rp-subcat-warn" style="display:none;margin:6px 0;padding:8px 14px;background:#fff3cd;border:1px solid #ffc107;border-radius:var(--rs);font-size:.8rem;color:#856404"></div>
-      <div id="rp-dates-area" style="margin:10px 0"></div>
-      <div id="rp-date-heb" style="font-size:.8rem;color:var(--fg3);margin:6px 0 2px;min-height:18px"></div>
-      <div id="rp-insight" style="margin-bottom:8px"></div>
-      <div id="rp-summary" class="tiles"></div>
-      <div id="rp-table"></div>
+      <div id="rp-dates-area" style="margin:6px 0;flex-shrink:0"></div>
+      <div id="rp-date-heb" style="font-size:.8rem;color:var(--fg3);margin:4px 0 2px;min-height:18px;flex-shrink:0"></div>
+      <div id="rp-insight" style="margin-bottom:6px;flex-shrink:0"></div>
+      <div id="rp-summary" class="tiles" style="flex-shrink:0"></div>
+      <div id="rp-table"><div class="card"><div class="tbl-wrap">
+        <table>
+          <thead id="rp-thead"></thead>
+          <tbody id="rp-tbody"></tbody>
+        </table>
+      </div></div></div>
       <div id="rp-movements" style="display:none"></div>
     </div>
 
@@ -1986,10 +1995,18 @@ function _rerenderTable(tableId) {
   if (tableId === 'prod') renderProducts();
   else if (tableId === 'sup') renderSupply();
   else if (tableId === 'cnt') renderCounts();
+  else if (tableId === 'rp') renderRpTable();
 }
 
 function _getAllColsForTable(tableId) {
-  const fixed = tableId === 'prod' ? _prodFixedCols() : tableId === 'sup' ? _supFixedCols() : _cntFixedCols();
+  const fixed = tableId === 'prod' ? _prodFixedCols() : tableId === 'sup' ? _supFixedCols() : tableId === 'rp' ? _rpFixedCols() : _cntFixedCols();
+  if (tableId === 'rp') {
+    const rpRows = window._rpRows || [];
+    const dKeys = _extractDetailKeys(rpRows.map(r=>r.p), p => p.details);
+    const all = [...fixed];
+    dKeys.forEach(k => { if (!all.find(c => c.id === 'detail_' + k)) all.push({ id: 'detail_' + k, label: k, sortable: true, type: 'detail', detailKey: k }); });
+    return all;
+  }
   const items = tableId === 'prod' ? products : tableId === 'sup' ? supply : counts;
   const getD = tableId === 'prod' ? (p => p.details) : (item => { const p = getProduct(item.product_id); return item.details && Object.keys(item.details).length ? item.details : p?.details; });
   const dKeys = _extractDetailKeys(items, getD);
@@ -2130,6 +2147,18 @@ function _cntFixedCols() {
     { id: 'category', label: 'קטגוריה', sortable: true },
     { id: 'qty', label: 'כמות', sortable: true },
     { id: 'notes', label: 'הערות', sortable: true }
+  ];
+}
+function _rpFixedCols() {
+  return [
+    { id: 'name', label: 'מוצר', sortable: true },
+    { id: 'category', label: 'קטגוריה', sortable: true },
+    { id: 'subcategory', label: 'תת-קטגוריה', sortable: true },
+    { id: 'opening', label: 'פתיחה', sortable: true },
+    { id: 'purchases', label: 'קניות', sortable: true },
+    { id: 'closing', label: 'סגירה', sortable: true },
+    { id: 'sold', label: 'נמכר', sortable: true },
+    { id: 'revenue', label: 'הכנסה', sortable: true }
   ];
 }
 
@@ -3651,15 +3680,14 @@ function renderReport() {
     '<div class="tile ok"><div class="tile-label">הכנסה</div><div class="tile-val" style="font-size:1rem">' + fmtMoney(tP) + '</div></div>';
 
   if (!rows.length) {
-    document.getElementById('rp-table').innerHTML = '<div class="empty">אין נתונים לתקופה זו</div>';
+    document.getElementById('rp-thead').innerHTML = '';
+    document.getElementById('rp-tbody').innerHTML = '<tr><td><div class="empty">אין נתונים לתקופה זו</div></td></tr>';
     document.getElementById('rp-movements').innerHTML = '';
     return;
   }
 
   // שמור נתוני מיון/סינון גלובלי לטבלת הדוח
   window._rpRows = rows;
-  window._rpSortCol = window._rpSortCol || 'name';
-  window._rpSortDir = window._rpSortDir || 1;
   renderRpTable();
 
   // שמור נתונים לייצוא
@@ -3694,101 +3722,73 @@ function rpFilterChange() {
 function renderRpTable() {
   const rows = window._rpRows;
   if (!rows) return;
-  const sortCol = window._rpSortCol || 'name';
-  const sortDir = window._rpSortDir || 1;
-  const filters = _rpFilterVals || {};
 
-  // סינון
-  let filtered = rows.filter(r => {
-    if (filters.name && !r.p.name.toLowerCase().includes(filters.name)) return false;
-    if (filters.details) {
-      const dStr = r.p.details ? Object.values(r.p.details).join(' ').toLowerCase() : '';
-      const catStr = (getCat(r.p.category_id)?.name || '').toLowerCase();
-      if (!dStr.includes(filters.details) && !catStr.includes(filters.details)) return false;
+  const detailKeys = _extractDetailKeys(rows.map(r=>r.p), p => p.details);
+  const columns = _buildColumns('rp', _rpFixedCols(), detailKeys);
+
+  function _rpVal(r, col) {
+    if (col.type === 'detail') return r.p.details?.[col.detailKey] || '';
+    switch(col.id) {
+      case 'name': return r.p.name || '';
+      case 'category': { const cat = getCat(r.p.category_id); return cat?.name || ''; }
+      case 'subcategory': { const sub = getSubcat(r.p.subcategory_id); return sub?.name || ''; }
+      case 'opening': return r.o;
+      case 'purchases': return r.a;
+      case 'closing': return r.c;
+      case 'sold': return r.s;
+      case 'revenue': return r.pay;
+      default: return '';
     }
-    if (filters.o && !String(r.o).includes(filters.o)) return false;
-    if (filters.a && !String(r.a).includes(filters.a)) return false;
-    if (filters.c && !String(r.c).includes(filters.c)) return false;
-    if (filters.s && !String(r.s).includes(filters.s)) return false;
-    return true;
-  });
+  }
 
-  // מיון
-  filtered = filtered.slice().sort((a, b) => {
-    let va, vb;
-    if (sortCol === 'name') { va = a.p.name; vb = b.p.name; return sortDir * va.localeCompare(vb, 'he'); }
-    if (sortCol === 'o') { va = a.o; vb = b.o; }
-    else if (sortCol === 'a') { va = a.a; vb = b.a; }
-    else if (sortCol === 'c') { va = a.c; vb = b.c; }
-    else if (sortCol === 's') { va = a.s; vb = b.s; }
-    else if (sortCol === 'pay') { va = a.pay; vb = b.pay; }
-    else { va = a.p.name; vb = b.p.name; return sortDir * va.localeCompare(vb, 'he'); }
-    return sortDir * (va - vb);
-  });
-
-  const thStyle = 'cursor:pointer;user-select:none;white-space:nowrap';
-  const arrow = col => sortCol === col ? (sortDir > 0 ? ' ▲' : ' ▼') : ' ⇅';
-  const fv = col => filters[col] || '';
-
-  const filterRow = '<tr class="filter-row">' +
-    '<td><input class="col-filter" data-col="name" placeholder="חיפוש..." value="' + esc(fv('name')) + '" oninput="rpFilterChange()" style="width:100%;font-size:.75rem;padding:2px 4px;border:1px solid var(--border);border-radius:3px;background:var(--surface1);color:var(--fg1)"></td>' +
-    '<td><input class="col-filter" data-col="details" placeholder="פרטים/קטגוריה..." value="' + esc(fv('details')) + '" oninput="rpFilterChange()" style="width:100%;font-size:.75rem;padding:2px 4px;border:1px solid var(--border);border-radius:3px;background:var(--surface1);color:var(--fg1)"></td>' +
-    '<td><input class="col-filter" data-col="o" placeholder="#" value="' + esc(fv('o')) + '" oninput="rpFilterChange()" style="width:52px;font-size:.75rem;padding:2px 4px;border:1px solid var(--border);border-radius:3px;background:var(--surface1);color:var(--fg1);text-align:center"></td>' +
-    '<td><input class="col-filter" data-col="a" placeholder="#" value="' + esc(fv('a')) + '" oninput="rpFilterChange()" style="width:52px;font-size:.75rem;padding:2px 4px;border:1px solid var(--border);border-radius:3px;background:var(--surface1);color:var(--fg1);text-align:center"></td>' +
-    '<td><input class="col-filter" data-col="c" placeholder="#" value="' + esc(fv('c')) + '" oninput="rpFilterChange()" style="width:52px;font-size:.75rem;padding:2px 4px;border:1px solid var(--border);border-radius:3px;background:var(--surface1);color:var(--fg1);text-align:center"></td>' +
-    '<td><input class="col-filter" data-col="s" placeholder="#" value="' + esc(fv('s')) + '" oninput="rpFilterChange()" style="width:52px;font-size:.75rem;padding:2px 4px;border:1px solid var(--border);border-radius:3px;background:var(--surface1);color:var(--fg1);text-align:center"></td>' +
-    '<td></td>' +
-    '</tr>';
+  let sorted = _sortItems(rows, 'rp', columns, _rpVal);
+  _renderThead('rp', columns, false, '');
 
   let tO2=0, tA2=0, tC2=0, tS2=0, tP2=0;
-  filtered.forEach(r => { tO2+=r.o; tA2+=r.a; tC2+=r.c; tS2+=r.s; tP2+=r.pay; });
+  sorted.forEach(r => { tO2+=r.o; tA2+=r.a; tC2+=r.c; tS2+=r.s; tP2+=r.pay; });
 
-  document.getElementById('rp-table').innerHTML = '<div class="card"><div class="tbl-wrap"><table>' +
-    '<thead>' +
-    '<tr>' +
-    '<th style="' + thStyle + '" onclick="rpSortBy(\'name\')">מוצר ופרטים' + arrow('name') + '</th>' +
-    '<th style="' + thStyle + '" onclick="rpSortBy(\'name\')">קטגוריה / תת-קטגוריה</th>' +
-    '<th style="text-align:center;' + thStyle + '" onclick="rpSortBy(\'o\')">פתיחה' + arrow('o') + '<div style="font-size:.68rem;font-weight:400;color:var(--fg3)">לפני הטווח</div></th>' +
-    '<th style="text-align:center;color:var(--accent);' + thStyle + '" onclick="rpSortBy(\'a\')">קניות' + arrow('a') + '<div style="font-size:.68rem;font-weight:400;color:var(--fg3)">בטווח</div></th>' +
-    '<th style="text-align:center;' + thStyle + '" onclick="rpSortBy(\'c\')">סגירה' + arrow('c') + '<div style="font-size:.68rem;font-weight:400;color:var(--fg3)">בטווח</div></th>' +
-    '<th style="text-align:center;color:var(--ok);' + thStyle + '" onclick="rpSortBy(\'s\')">נמכר' + arrow('s') + '</th>' +
-    '<th style="text-align:left;' + thStyle + '" onclick="rpSortBy(\'pay\')">הכנסה' + arrow('pay') + '</th>' +
-    '</tr>' +
-    filterRow +
-    '</thead><tbody>' +
-    filtered.map(r => {
-      const badges = detailBadges(r.p);
-      const cat = getCat(r.p.category_id);
-      const sub = getSubcat(r.p.subcategory_id);
-      // תאריכי פתיחה/סגירה
-      const oDate = r.info.opening.date ? '<div style="font-size:.7rem;color:var(--fg3)">' + fmtDate(r.info.opening.date) + (r.info.opening.dateHeb ? ' <span title="' + r.info.opening.dateHeb + '">📅</span>' : '') + '</div>' : '';
-      const cDate = r.info.closing.date ? '<div style="font-size:.7rem;color:var(--fg3)">' + fmtDate(r.info.closing.date) + (r.info.closing.dateHeb ? ' <span title="' + r.info.closing.dateHeb + '">📅</span>' : '') + (r.info.closing.hasMiddle ? ' <span title="היו עוד ' + r.info.closing.middleCount + ' ספירות ביניים שלא נלקחו בחשבון" style="color:var(--warn);cursor:help">ℹ</span>' : '') + '</div>' : '';
-      // אספקות
-      const aDates = r.info.supply.dates.length ? '<div style="font-size:.7rem;color:var(--fg3)">' + r.info.supply.dates.map(fmtDate).join(', ') + '</div>' : '';
-      // נמכר עם אדום ומידע אם שלילי
-      const soldStyle = r.s < 0 ? 'color:var(--err);font-weight:700' : r.s > 0 ? 'color:var(--ok);font-weight:700' : 'color:var(--fg3)';
-      const soldCell = r.s < 0
-        ? '<span style="' + soldStyle + '" title="מספר שלילי — ייתכן שהמלאי לא נספר נכון, או שהיתה אספקה שלא תועדה. בדוק את הנתונים.">' + r.s + ' ⚠️</span>'
-        : '<span style="' + soldStyle + '">' + (r.s || '—') + '</span>';
-      return '<tr>' +
-        '<td><strong>' + esc(r.p.name) + '</strong>' + (badges ? '<div style="margin-top:3px">' + badges + '</div>' : '') + '</td>' +
-        '<td>' + (cat ? '<span style="font-size:.78rem;font-weight:600;color:var(--fg2)">' + esc(cat.name) + '</span>' : '') + (sub ? '<div style="font-size:.73rem;color:var(--fg3)">' + esc(sub.name) + '</div>' : '') + '</td>' +
-        '<td class="tbl-num">' + (r.o || '—') + oDate + '</td>' +
-        '<td class="tbl-num" style="color:var(--accent);font-weight:600">' + (r.a || '—') + aDates + '</td>' +
-        '<td class="tbl-num">' + (r.c || '—') + cDate + '</td>' +
-        '<td class="tbl-num">' + soldCell + '</td>' +
-        '<td class="tbl-num">' + (r.pay ? fmtMoney(r.pay) : '—') + '</td>' +
-        '</tr>';
-    }).join('') +
+  const colCount = columns.length + 1;
+  document.getElementById('rp-tbody').innerHTML = sorted.length ? sorted.map(r => {
+    const cat = getCat(r.p.category_id);
+    const sub = getSubcat(r.p.subcategory_id);
+    const oDate = r.info.opening.date ? '<div style="font-size:.68rem;color:var(--fg3)">' + fmtDate(r.info.opening.date) + '</div>' : '';
+    const cDate = r.info.closing.date ? '<div style="font-size:.68rem;color:var(--fg3)">' + fmtDate(r.info.closing.date) + (r.info.closing.hasMiddle ? ' <span title="היו עוד ' + r.info.closing.middleCount + ' ספירות ביניים" style="color:var(--warn);cursor:help">ℹ</span>' : '') + '</div>' : '';
+    const aDates = r.info.supply.dates.length ? '<div style="font-size:.68rem;color:var(--fg3)">' + r.info.supply.dates.map(fmtDate).join(', ') + '</div>' : '';
+    const soldStyle = r.s < 0 ? 'color:var(--err);font-weight:700' : r.s > 0 ? 'color:var(--ok);font-weight:700' : 'color:var(--fg3)';
+    const soldCell = r.s < 0
+      ? '<span style="' + soldStyle + '" title="מספר שלילי — בדוק את הנתונים">' + r.s + '</span>'
+      : '<span style="' + soldStyle + '">' + (r.s || '—') + '</span>';
+    let row = '<tr>';
+    columns.forEach(col => {
+      if (col.type === 'detail') {
+        const val = r.p.details?.[col.detailKey] || '';
+        row += '<td style="font-weight:600">' + esc(String(val || '—')) + '</td>';
+      } else {
+        switch(col.id) {
+          case 'name': row += '<td><strong>' + esc(r.p.name) + '</strong></td>'; break;
+          case 'category': row += '<td>' + (cat ? esc(cat.name) : '—') + '</td>'; break;
+          case 'subcategory': row += '<td style="font-size:.8rem;color:var(--fg2)">' + (sub ? esc(sub.name) : '—') + '</td>'; break;
+          case 'opening': row += '<td class="tbl-num">' + (r.o || '—') + oDate + '</td>'; break;
+          case 'purchases': row += '<td class="tbl-num" style="color:var(--accent);font-weight:600">' + (r.a || '—') + aDates + '</td>'; break;
+          case 'closing': row += '<td class="tbl-num">' + (r.c || '—') + cDate + '</td>'; break;
+          case 'sold': row += '<td class="tbl-num">' + soldCell + '</td>'; break;
+          case 'revenue': row += '<td class="tbl-num">' + (r.pay ? fmtMoney(r.pay) : '—') + '</td>'; break;
+        }
+      }
+    });
+    row += '<td></td></tr>';
+    return row;
+  }).join('') +
     '<tr style="background:var(--surface2);font-weight:700">' +
-    '<td colspan="2">סה"כ (' + filtered.length + ' מוצרים)</td>' +
-    '<td class="tbl-num">' + tO2 + '</td>' +
-    '<td class="tbl-num" style="color:var(--accent)">' + tA2 + '</td>' +
-    '<td class="tbl-num">' + tC2 + '</td>' +
-    '<td class="tbl-num" style="color:' + (tS2<0?'var(--err)':'var(--ok)') + '">' + tS2 + '</td>' +
-    '<td class="tbl-num">' + fmtMoney(tP2) + '</td>' +
-    '</tr>' +
-    '</tbody></table></div></div>';
+    '<td colspan="' + colCount + '"><div style="display:flex;justify-content:space-around;flex-wrap:wrap;gap:8px">' +
+    '<span>סה"כ ' + sorted.length + ' מוצרים</span>' +
+    '<span>פתיחה: ' + tO2 + '</span>' +
+    '<span style="color:var(--accent)">קניות: ' + tA2 + '</span>' +
+    '<span>סגירה: ' + tC2 + '</span>' +
+    '<span style="color:' + (tS2<0?'var(--err)':'var(--ok)') + '">נמכר: ' + tS2 + '</span>' +
+    '<span>הכנסה: ' + fmtMoney(tP2) + '</span>' +
+    '</div></td></tr>'
+  : '<tr><td colspan="' + colCount + '"><div class="empty">אין נתונים לתקופה זו</div></td></tr>';
 }
 
 function renderRpMovements(from, to, catF, subcatF) {
