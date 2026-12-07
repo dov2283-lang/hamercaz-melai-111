@@ -602,7 +602,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
           <option value="all">הכל</option>
           <option value="inactive">לא פעילים</option>
         </select>
-        <button class="btn-sm btn-primary" onclick="openProductModal()" title="הוסף מוצר חדש למערכת">+ מוצר חדש</button>
+        <button class="btn-sm btn-primary" id="btn-add-product" onclick="openProductModal()" title="הוסף מוצר חדש למערכת">+ מוצר חדש</button>
       </div>
       <div id="prod-summary-bar" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:4px 14px;margin-bottom:6px;font-size:.82rem;color:var(--fg2);text-align:center;flex-shrink:0"></div>
       <!-- סרגל פעולות אצווה -->
@@ -637,7 +637,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
         <select id="sup-supplier-filter" onchange="renderSupply()" title="סנן אספקות לפי ספק"><option value="">כל הספקים</option></select>
         <button class="btn-sm" onclick="exportTableExcel('supply')" title="ייצוא לאקסל">📥 ייצוא</button>
         <button class="btn-sm" onclick="openImportModal('supply')" title="ייבוא מאקסל">📤 ייבוא</button>
-        <button class="btn-sm btn-primary" onclick="openSupplyModal()" title="הוסף תנועת אספקה חדשה">+ אספקה חדשה</button>
+        <button class="btn-sm btn-primary" id="btn-add-supply" onclick="openSupplyModal()" title="הוסף תנועת אספקה חדשה">+ אספקה חדשה</button>
         <span id="sup-summary" style="font-size:.78rem;font-weight:600;color:var(--fg2);white-space:nowrap"></span>
       </div>
       <!-- toolbar בחירה מרובה אספקות -->
@@ -669,7 +669,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
         <select id="cnt-date-filter" onchange="renderCounts()" title="סנן ספירות לפי תאריך"><option value="">כל התאריכים</option></select>
         <button class="btn-sm" onclick="exportTableExcel('counts')" title="ייצוא לאקסל">📥 ייצוא</button>
         <button class="btn-sm" onclick="openImportModal('counts')" title="ייבוא מאקסל">📤 ייבוא</button>
-        <button class="btn-sm btn-primary" onclick="openCountModal()" title="הוסף תנועת ספירה חדשה">+ ספירה חדשה</button>
+        <button class="btn-sm btn-primary" id="btn-add-count" onclick="openCountModal()" title="הוסף תנועת ספירה חדשה">+ ספירה חדשה</button>
         <span id="cnt-summary" style="font-size:.8rem;font-weight:600;color:var(--fg2);white-space:nowrap"></span>
       </div>
       <!-- toolbar בחירה מרובה ספירות -->
@@ -1261,6 +1261,9 @@ async function ensureFreshToken() {
   if (!currentSession?.expires_at) return;
   if (Date.now() / 1000 > currentSession.expires_at - 60) await refreshSession();
 }
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && currentSession) ensureFreshToken();
+});
 
 async function sb(path, opts = {}) {
   await ensureFreshToken();
@@ -1398,6 +1401,11 @@ async function onSignIn() {
   const hasCatPerm = isOwner() || currentDbUser?.can_add_categories === true || currentDbUser?.can_add_subcategories === true;
   document.getElementById('tab-categories-btn').style.display = hasCatPerm ? '' : 'none';
   document.getElementById('sidebar-categories-btn').style.display = hasCatPerm ? '' : 'none';
+  const canE = userCanEdit();
+  ['btn-add-product','btn-add-supply','btn-add-count'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = canE ? '' : 'none';
+  });
   document.getElementById('auth-screen').style.display = 'none';
   document.getElementById('app').classList.add('shown');
   initTheme();
@@ -2388,6 +2396,7 @@ function _prodUpdateBulkBar() {
 }
 
 async function prodBulkToggleActive(makeActive) {
+  if (!userCanEdit()) { alert('אין לך הרשאת עריכה'); return; }
   const ids = [..._prodSelected];
   if (!ids.length) return;
   const names = ids.map(id => getProduct(id)?.name).filter(Boolean).slice(0,5).join('، ');
@@ -2462,6 +2471,7 @@ function onProdSubcatChange() {
 }
 
 function openProductModal(id) {
+  if (!userCanEdit()) { alert('אין לך הרשאת עריכה'); return; }
   const p = id ? getProduct(id) : null;
   document.getElementById('prod-modal-title').textContent = p ? 'עריכת מוצר' : 'מוצר חדש';
   document.getElementById('prod-id').value = id || '';
@@ -2502,6 +2512,7 @@ function openProductModal(id) {
 function editProduct(id) { openProductModal(id); }
 
 async function saveProduct() {
+  if (!userCanEdit()) { alert('אין לך הרשאת עריכה'); return; }
   const id = document.getElementById('prod-id').value;
   const name = document.getElementById('prod-name').value.trim();
   if (!name) { alert('נא להזין שם מוצר'); return; }
@@ -2548,6 +2559,7 @@ async function saveProduct() {
 }
 
 async function deleteProduct(id) {
+  if (!userCanEdit()) { alert('אין לך הרשאת עריכה'); return; }
   if (!isOwner()) { alert('רק הבעלים יכול למחוק מוצרים'); return; }
   // בדוק אם יש היסטוריה
   const hasSupply = supply.some(s => s.product_id === id);
@@ -2786,6 +2798,7 @@ function supClearSelection() {
   document.getElementById('sup-bulk-bar').style.display = 'none';
 }
 async function supBulkDelete() {
+  if (!userCanEdit()) { alert('אין לך הרשאת עריכה'); return; }
   const ids = supGetSelected();
   if (!ids.length) return;
   if (!confirm('למחוק ' + ids.length + ' אספקות נבחרות?')) return;
@@ -2993,6 +3006,7 @@ function onCntFilterChange() {
 }
 
 function openSupplyModal(id) {
+  if (!userCanEdit()) { alert('אין לך הרשאת עריכה'); return; }
   const s = id ? supply.find(x => x.id === id) : null;
   document.getElementById('sup-modal-title').textContent = s ? 'עריכת אספקה' : 'אספקה חדשה';
   document.getElementById('sup-id').value = id || '';
@@ -3136,6 +3150,7 @@ function onSupProductChange(existingSupply) {
 function editSupply(id) { openSupplyModal(id); }
 
 async function saveSupply(mode) {
+  if (!userCanEdit()) { alert('אין לך הרשאת עריכה'); return; }
   mode = mode || 'close';
   const id = document.getElementById('sup-id').value;
   const supDetailFields = document.querySelectorAll('#sup-details-fields [data-detail]');
@@ -3211,6 +3226,7 @@ async function saveSupply(mode) {
 }
 
 async function deleteSupply(id) {
+  if (!userCanEdit()) { alert('אין לך הרשאת עריכה'); return; }
   if (!confirm('למחוק אספקה זו?')) return;
   await sb('supply?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
   supply = supply.filter(s => s.id !== id);
@@ -3332,6 +3348,7 @@ function cntClearSelection() {
   document.getElementById('cnt-bulk-bar').style.display = 'none';
 }
 async function cntBulkDelete() {
+  if (!userCanEdit()) { alert('אין לך הרשאת עריכה'); return; }
   const ids = cntGetSelected();
   if (!ids.length) return;
   if (!confirm('למחוק ' + ids.length + ' ספירות נבחרות?')) return;
@@ -3415,6 +3432,7 @@ async function supBulkMoveToCounts() {
 }
 
 function openCountModal(id) {
+  if (!userCanEdit()) { alert('אין לך הרשאת עריכה'); return; }
   const c = id ? counts.find(x => x.id === id) : null;
   document.getElementById('cnt-modal-title').textContent = c ? 'עריכת ספירה' : 'ספירת מלאי חדשה';
   document.getElementById('cnt-id').value = id || '';
@@ -3465,6 +3483,7 @@ function onCntProductChange(existingCount) {
 function editCount(id) { openCountModal(id); }
 
 async function saveCount(mode) {
+  if (!userCanEdit()) { alert('אין לך הרשאת עריכה'); return; }
   mode = mode || 'close';
   const id = document.getElementById('cnt-id').value;
   const cntDetailFields = document.querySelectorAll('#cnt-details-fields [data-detail]');
@@ -3535,6 +3554,7 @@ async function saveCount(mode) {
 }
 
 async function deleteCount(id) {
+  if (!userCanEdit()) { alert('אין לך הרשאת עריכה'); return; }
   if (!confirm('למחוק ספירה זו?')) return;
   await sb('counts?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
   counts = counts.filter(c => c.id !== id);
