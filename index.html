@@ -296,11 +296,37 @@ tr:hover td { background: color-mix(in srgb, var(--accent-lt) 55%, var(--surface
 
 /* ── ADMIN ── */
 .admin-section { margin-bottom: 24px; }
-.user-row { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-.user-row:last-child { border-bottom: none; }
-.user-info { flex: 1; min-width: 140px; }
-.user-name { font-weight: 600; font-size: .9rem; }
-.user-email { font-size: .78rem; color: var(--fg3); }
+.users-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:12px; }
+.user-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:16px; transition:all .2s; position:relative; }
+.user-card:hover { box-shadow:var(--shadow-md); border-color:var(--accent); }
+.user-card-head { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.user-avatar { width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1rem; color:#fff; flex-shrink:0; }
+.user-card-name { font-weight:700; font-size:.88rem; color:var(--fg); }
+.user-card-email { font-size:.74rem; color:var(--fg3); direction:ltr; text-align:right; }
+.user-badges { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px; }
+.ubadge { padding:2px 8px; border-radius:12px; font-size:.68rem; font-weight:600; white-space:nowrap; }
+.ubadge-owner { background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; }
+.ubadge-user { background:var(--surface2); color:var(--fg3); border:1px solid var(--border); }
+.ubadge-edit { background:var(--ok-lt); color:var(--ok); }
+.ubadge-view { background:var(--warn-lt); color:var(--warn); }
+.ubadge-struct { background:var(--accent-lt); color:var(--accent); }
+.ubadge-cats { background:var(--surface2); color:var(--fg2); font-size:.66rem; }
+.user-card-actions { display:flex; gap:6px; margin-top:10px; padding-top:10px; border-top:1px solid var(--border); }
+.user-card-actions .btn-sm { flex:1; text-align:center; font-size:.74rem; }
+.user-card.is-me { border-color:var(--accent); border-width:2px; }
+.user-card.is-me::after { content:'אתה'; position:absolute; top:8px; left:8px; font-size:.62rem; background:var(--accent); color:#fff; padding:1px 6px; border-radius:8px; }
+.invite-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:14px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; transition:all .2s; }
+.invite-card:hover { box-shadow:var(--shadow-sm); }
+.invite-type-badge { font-size:.7rem; font-weight:700; padding:3px 8px; border-radius:10px; }
+.invite-type-share { background:var(--accent-lt); color:var(--accent); }
+.invite-type-new { background:var(--ok-lt); color:var(--ok); }
+.admin-empty { text-align:center; padding:32px 20px; color:var(--fg3); }
+.admin-empty-icon { font-size:2.2rem; margin-bottom:8px; opacity:.6; }
+.admin-empty-text { font-size:.88rem; margin-bottom:12px; }
+.perm-templates { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+.perm-tpl { padding:6px 14px; border:1.5px solid var(--border); border-radius:var(--rs); cursor:pointer; font-size:.78rem; font-weight:600; transition:all .15s; background:var(--surface); }
+.perm-tpl:hover { border-color:var(--accent); background:var(--accent-lt); }
+.perm-tpl.active { border-color:var(--accent); background:var(--accent-lt); color:var(--accent); }
 .role-badge { padding: 2px 10px; border-radius: 20px; font-size: .74rem; font-weight: 700; }
 .role-owner { background: var(--accent-lt); color: var(--accent); }
 .role-user { background: var(--surface2); color: var(--fg3); }
@@ -748,19 +774,19 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
     </div>
 
     <!-- ADMIN -->
-    <div id="tab-admin" class="panel">
+    <div id="tab-admin" class="panel" style="overflow-y:auto">
       <div class="fbar">
         <div class="section-title" style="margin:0">ניהול משתמשים והרשאות</div>
+        <span id="admin-user-count" style="font-size:.78rem;color:var(--fg3);font-weight:600"></span>
         <div style="flex:1"></div>
         <button class="btn-sm btn-primary" onclick="openInviteModal()">+ הזמן משתמש</button>
       </div>
-      <div class="card" style="margin-bottom:12px"><div class="card-body">
-        <div id="users-list"><div class="skeleton-row"><div class="skeleton skeleton-cell" style="width:30%"></div><div class="skeleton skeleton-cell" style="width:20%"></div><div class="skeleton skeleton-cell" style="width:15%"></div></div><div class="skeleton-row"><div class="skeleton skeleton-cell" style="width:25%"></div><div class="skeleton skeleton-cell" style="width:20%"></div><div class="skeleton skeleton-cell" style="width:18%"></div></div></div>
-      </div></div>
-      <!-- הזמנות ממתינות -->
-      <div class="card"><div class="card-hd">הזמנות ממתינות</div><div class="card-body">
-        <div id="invites-list"><div class="skeleton-row"><div class="skeleton skeleton-cell" style="width:35%"></div><div class="skeleton skeleton-cell" style="width:20%"></div></div></div>
-      </div></div>
+      <div id="users-list" style="margin-bottom:16px"><div class="users-grid"><div class="user-card" style="opacity:.5"><div style="height:40px;width:40px;border-radius:50%;background:var(--surface2)"></div></div></div></div>
+      <div style="margin-bottom:8px;display:flex;align-items:center;gap:8px">
+        <div class="section-title" style="margin:0;font-size:.82rem">הזמנות ממתינות</div>
+        <span id="admin-invite-count" style="font-size:.72rem;color:var(--fg3);font-weight:600"></span>
+      </div>
+      <div id="invites-list" style="display:flex;flex-direction:column;gap:8px"></div>
     </div>
 
   </div>
@@ -1117,6 +1143,14 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
 
     <!-- הרשאות — מוצג רק בשיתוף -->
     <div id="invite-perms-section">
+      <div class="perm-section" id="invite-tpl-section">
+        <div class="perm-section-title">⚡ תבנית מהירה</div>
+        <div class="perm-templates">
+          <button class="perm-tpl" onclick="applyPermTemplate('viewer')">👁️ צופה</button>
+          <button class="perm-tpl" onclick="applyPermTemplate('worker')">✏️ עובד מחסן</button>
+          <button class="perm-tpl" onclick="applyPermTemplate('manager')">👑 מנהל</button>
+        </div>
+      </div>
       <div class="perm-section">
         <div class="perm-section-title">🔐 רמת גישה</div>
         <div class="perm-radio-group">
@@ -4401,56 +4435,108 @@ async function deleteVendor(id) {
 // ══════════════════════════════════════════
 //  ADMIN — ניהול משתמשים והרשאות
 // ══════════════════════════════════════════
+function _avatarColor(id) {
+  let h = 0; for (let i = 0; i < (id||'').length; i++) h = ((h << 5) - h + id.charCodeAt(i)) | 0;
+  const hue = ((h % 360) + 360) % 360;
+  return 'hsl(' + hue + ',55%,48%)';
+}
+function _avatarInitials(name) {
+  if (!name) return '?';
+  const parts = name.trim().split(/\s+/);
+  return parts.length > 1 ? (parts[0][0] + parts[parts.length-1][0]).toUpperCase() : name.substring(0,2).toUpperCase();
+}
 async function renderAdmin() {
   if (currentDbUser?.role !== 'owner') {
-    document.getElementById('users-list').innerHTML = '<div class="empty">אין הרשאה — רק בעלים יכולים לנהל משתמשים</div>';
+    document.getElementById('users-list').innerHTML = '<div class="admin-empty"><div class="admin-empty-icon">🔒</div><div class="admin-empty-text">אין הרשאה — רק בעלים יכולים לנהל משתמשים</div></div>';
+    document.getElementById('admin-user-count').textContent = '';
+    document.getElementById('admin-invite-count').textContent = '';
     return;
   }
   document.getElementById('users-list').innerHTML = '<div class="spinner">טוען...</div>';
   try {
     const rows = await sb('users?owner_id=eq.' + uid() + '&order=created_at.asc&select=*');
     const allRows = rows.some(r => r.id === currentUser.id) ? rows : [currentDbUser, ...rows];
-    document.getElementById('users-list').innerHTML = allRows.length ? allRows.map(u => {
-      const allowedCats = u.allowed_categories;
-      const catNames = allowedCats
-        ? (Array.isArray(allowedCats) ? allowedCats : []).map(cid => getCat(cid)?.name||'?').join(', ')
-        : 'כל הקטגוריות';
-      const roleLabel = u.role === 'owner' ? 'בעלים' : u.role === 'manager' ? 'מנהל' : 'משתמש';
-      const roleCls = u.role === 'owner' ? 'role-owner' : 'role-user';
-      // הרשאות מבנה
-      let structBadge = '';
-      if (u.can_add_categories) structBadge = ' | 🗂️ קטגוריות';
-      else if (u.can_add_subcategories) structBadge = ' | 📁 תת-קטגוריות';
-      const editBadge = u.can_edit === false ? ' | 👁️ צפייה בלבד' : ' | ✏️ עריכה';
-      return '<div class="user-row">' +
-        '<div class="user-info">' +
-          '<div class="user-name">' + esc(u.full_name||'—') + '</div>' +
-          '<div class="user-email">' + esc(u.email) + '</div>' +
-          '<div style="font-size:.74rem;color:var(--fg3);margin-top:2px">📂 ' + esc(catNames) + editBadge + structBadge + '</div>' +
-        '</div>' +
-        '<span class="role-badge ' + roleCls + '">' + roleLabel + '</span>' +
-        (u.id !== currentUser.id ? '<button class="btn-sm" onclick="openEditPermModal(\'' + u.id + '\')">הרשאות</button> <button class="btn-sm btn-danger" onclick="removeUser(\'' + u.id + '\')">הסר</button>' : '') +
-        '</div>';
-    }).join('') : '<div class="empty">אין משתמשים נוספים</div>';
-  } catch(e) { document.getElementById('users-list').innerHTML = '<div class="empty">שגיאה: ' + esc(e.message) + '</div>'; }
+    document.getElementById('admin-user-count').textContent = allRows.length + ' משתמשים';
+    if (!allRows.length) {
+      document.getElementById('users-list').innerHTML = '<div class="admin-empty"><div class="admin-empty-icon">👥</div><div class="admin-empty-text">עדיין לא הזמנת אף אחד</div><button class="btn-sm btn-primary" onclick="openInviteModal()">+ הזמן את המשתמש הראשון</button></div>';
+    } else {
+      document.getElementById('users-list').innerHTML = '<div class="users-grid">' + allRows.map(u => {
+        const isMe = u.id === currentUser.id;
+        const initials = _avatarInitials(u.full_name);
+        const color = _avatarColor(u.id);
+        const allowedCats = u.allowed_categories;
+        const catNames = allowedCats
+          ? (Array.isArray(allowedCats) ? allowedCats : []).map(cid => getCat(cid)?.name||'?').join(', ')
+          : 'כל הקטגוריות';
+        let badges = '';
+        if (u.role === 'owner') badges += '<span class="ubadge ubadge-owner">בעלים</span>';
+        else badges += '<span class="ubadge ubadge-user">משתמש</span>';
+        if (u.can_edit === false) badges += '<span class="ubadge ubadge-view">👁 צפייה בלבד</span>';
+        else if (u.role !== 'owner') badges += '<span class="ubadge ubadge-edit">✏️ עריכה</span>';
+        if (u.can_add_categories) badges += '<span class="ubadge ubadge-struct">🗂️ קטגוריות</span>';
+        else if (u.can_add_subcategories) badges += '<span class="ubadge ubadge-struct">📁 תת-קטגוריות</span>';
+        badges += '<span class="ubadge ubadge-cats">📂 ' + esc(catNames) + '</span>';
+        let actions = '';
+        if (!isMe) actions = '<div class="user-card-actions">' +
+          '<button class="btn-sm" onclick="openEditPermModal(\'' + u.id + '\')">⚙ הרשאות</button>' +
+          '<button class="btn-sm btn-danger" onclick="removeUser(\'' + u.id + '\')">הסר</button></div>';
+        return '<div class="user-card' + (isMe ? ' is-me' : '') + '">' +
+          '<div class="user-card-head">' +
+            '<div class="user-avatar" style="background:' + color + '">' + esc(initials) + '</div>' +
+            '<div style="flex:1;min-width:0"><div class="user-card-name">' + esc(u.full_name||'—') + '</div>' +
+            '<div class="user-card-email">' + esc(u.email) + '</div></div>' +
+          '</div>' +
+          '<div class="user-badges">' + badges + '</div>' +
+          actions + '</div>';
+      }).join('') + '</div>';
+    }
+  } catch(e) { document.getElementById('users-list').innerHTML = '<div class="admin-empty"><div class="admin-empty-icon">⚠️</div><div class="admin-empty-text">שגיאה: ' + esc(e.message) + '</div></div>'; }
 
-  // הזמנות ממתינות
   try {
     const invites = await sb('user_invites?owner_id=eq.' + uid() + '&used=eq.false&order=created_at.desc&select=*');
-    document.getElementById('invites-list').innerHTML = invites?.length ? invites.map(inv => {
-      const link = location.origin + '/?invite=' + inv.token;
-      const typeLabel = inv.invite_type === 'new_system' ? '🆕 מערכת חדשה' : '👥 שיתוף';
-      return '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);flex-wrap:wrap">' +
-        '<div style="flex:1"><div style="font-weight:600;font-size:.88rem">' + esc(inv.full_name) + '</div>' +
-        '<div style="font-size:.78rem;color:var(--fg3)">' + esc(inv.email) + ' · ' + typeLabel + '</div></div>' +
-        '<button class="btn-sm" onclick="openEditInvitePermModal(\'' + inv.id + '\')">הרשאות</button>' +
-        '<button class="btn-sm" onclick="copyText(\'' + link + '\')">העתק קישור</button>' +
-        '<button class="btn-sm btn-danger" onclick="cancelInvite(\'' + inv.id + '\')">בטל</button>' +
-        '</div>';
-    }).join('') : '<div class="empty" style="padding:16px">אין הזמנות ממתינות</div>';
+    document.getElementById('admin-invite-count').textContent = invites?.length ? '(' + invites.length + ')' : '';
+    if (!invites?.length) {
+      document.getElementById('invites-list').innerHTML = '<div class="admin-empty" style="padding:16px"><div class="admin-empty-icon">✉️</div><div style="font-size:.82rem">אין הזמנות ממתינות</div></div>';
+    } else {
+      document.getElementById('invites-list').innerHTML = invites.map(inv => {
+        const link = location.origin + '/?invite=' + inv.token;
+        const isNew = inv.invite_type === 'new_system';
+        const created = new Date(inv.created_at);
+        const dateStr = created.toLocaleDateString('he-IL', {day:'numeric',month:'short'});
+        return '<div class="invite-card">' +
+          '<div class="user-avatar" style="background:' + _avatarColor(inv.id) + ';width:34px;height:34px;font-size:.82rem">' + esc(_avatarInitials(inv.full_name)) + '</div>' +
+          '<div style="flex:1;min-width:0">' +
+            '<div style="font-weight:600;font-size:.84rem">' + esc(inv.full_name) + '</div>' +
+            '<div style="font-size:.74rem;color:var(--fg3)">' + esc(inv.email) + ' · ' + dateStr + '</div>' +
+          '</div>' +
+          '<span class="invite-type-badge ' + (isNew ? 'invite-type-new' : 'invite-type-share') + '">' + (isNew ? '🆕 חדשה' : '👥 שיתוף') + '</span>' +
+          '<button class="btn-sm" onclick="openEditInvitePermModal(\'' + inv.id + '\')" title="ערוך הרשאות">⚙</button>' +
+          '<button class="btn-sm" onclick="copyText(\'' + link + '\');showToast(\'הקישור הועתק!\',\'ok\')" title="העתק קישור הזמנה">📋</button>' +
+          '<button class="btn-sm btn-danger" onclick="cancelInvite(\'' + inv.id + '\')" title="בטל הזמנה">✕</button>' +
+          '</div>';
+      }).join('');
+    }
   } catch(e) { document.getElementById('invites-list').innerHTML = ''; }
 }
 
+function applyPermTemplate(tpl) {
+  document.querySelectorAll('.perm-tpl').forEach(b => b.classList.remove('active'));
+  event?.target?.classList.add('active');
+  if (tpl === 'viewer') {
+    document.getElementById('invite-access-view').checked = true;
+    onInviteAccessChange();
+  } else if (tpl === 'worker') {
+    document.getElementById('invite-access-edit').checked = true;
+    document.getElementById('invite-struct-subcat').checked = true;
+    onInviteAccessChange();
+  } else if (tpl === 'manager') {
+    document.getElementById('invite-access-edit').checked = true;
+    document.getElementById('invite-struct-all').checked = true;
+    document.getElementById('invite-all-cats').checked = true;
+    toggleInviteAllCats();
+    onInviteAccessChange();
+  }
+}
 function toggleInviteAllCats() {
   const checked = document.getElementById('invite-all-cats').checked;
   document.getElementById('invite-cats-grid').style.display = checked ? 'none' : 'grid';
@@ -4512,6 +4598,8 @@ function openInviteModal() {
   // קטגוריות
   _buildCatsGrid(null);
   document.getElementById('invite-email').disabled = false;
+  document.getElementById('invite-tpl-section').style.display = '';
+  document.querySelectorAll('.perm-tpl').forEach(b => b.classList.remove('active'));
   document.getElementById('modal-invite').classList.add('open');
 }
 
@@ -4523,8 +4611,9 @@ function openEditPermModal(userId) {
   document.getElementById('invite-link-box').style.display = 'none';
   document.getElementById('invite-submit-btn').textContent = 'שמור הרשאות';
   document.getElementById('invite-submit-btn').style.display = '';
-  // בעריכה — הסתר בחירת סוג הזמנה
   document.getElementById('invite-type-section').style.display = 'none';
+  document.getElementById('invite-tpl-section').style.display = '';
+  document.querySelectorAll('.perm-tpl').forEach(b => b.classList.remove('active'));
   // טעון נתוני משתמש
   sb('users?id=eq.' + userId + '&select=*').then(rows => {
     const user = rows?.[0];
@@ -4601,6 +4690,7 @@ async function saveUserPerms() {
       });
     }
     closeModal('modal-invite');
+    showToast('ההרשאות נשמרו בהצלחה', 'ok');
     renderAdmin();
   } catch(e) {
     document.getElementById('invite-err').textContent = 'שגיאה: ' + e.message;
@@ -4644,8 +4734,11 @@ async function createInvite() {
 
 async function cancelInvite(id) {
   if (!confirm('לבטל הזמנה זו?')) return;
-  await sb('user_invites?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
-  renderAdmin();
+  try {
+    await sb('user_invites?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
+    showToast('ההזמנה בוטלה', 'ok');
+    renderAdmin();
+  } catch(e) { showToast('שגיאה: ' + e.message, 'err'); }
 }
 
 function copyInviteLink() {
@@ -4797,11 +4890,12 @@ async function completeInvite() {
 }
 
 async function removeUser(id) {
-  if (!confirm('להסיר משתמש זה מהמערכת?')) return;
+  if (!confirm('להסיר משתמש זה מהמערכת? לא ניתן לבטל פעולה זו.')) return;
   try {
     await sb('users?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
+    showToast('המשתמש הוסר בהצלחה', 'ok');
     renderAdmin();
-  } catch(e) { alert('שגיאה: ' + e.message); }
+  } catch(e) { showToast('שגיאה: ' + e.message, 'err'); }
 }
 
 // ══════════════════════════════════════════
