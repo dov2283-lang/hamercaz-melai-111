@@ -1243,19 +1243,50 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
 const SUPABASE_URL = 'https://nierdtmkcdakibqyjnpm.supabase.co';
 const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5pZXJkdG1rY2Rha2licXlqbnBtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3MzkwNTQsImV4cCI6MjExMDMxNTA1NH0.n2gSyNAaavimFTihHbfgABwz_kXqdKFfNZj87FaC7xw';
 
+let _refreshTimer = null;
+async function refreshSession() {
+  if (!currentSession?.refresh_token) return false;
+  try {
+    const data = await sbAuth('token?grant_type=refresh_token', { refresh_token: currentSession.refresh_token });
+    if (data?.access_token) { currentSession = data; _scheduleRefresh(); return true; }
+  } catch(e) {}
+  return false;
+}
+function _scheduleRefresh() {
+  if (_refreshTimer) clearTimeout(_refreshTimer);
+  const expiresIn = currentSession?.expires_in || 3600;
+  _refreshTimer = setTimeout(() => refreshSession(), (expiresIn - 120) * 1000);
+}
+async function ensureFreshToken() {
+  if (!currentSession?.expires_at) return;
+  if (Date.now() / 1000 > currentSession.expires_at - 60) await refreshSession();
+}
+
 async function sb(path, opts = {}) {
+  await ensureFreshToken();
   const url = SUPABASE_URL + '/rest/v1/' + path;
-  const res = await fetch(url, {
-    headers: {
-      apikey: SUPABASE_ANON,
-      Authorization: 'Bearer ' + (currentSession?.access_token || SUPABASE_ANON),
-      'Content-Type': 'application/json',
-      Prefer: opts.prefer || (opts.method === 'POST' ? 'return=representation' : ''),
-      ...(opts.headers || {})
-    },
-    method: opts.method || 'GET',
-    body: opts.body ? JSON.stringify(opts.body) : undefined
-  });
+  const doFetch = async () => {
+    const res = await fetch(url, {
+      headers: {
+        apikey: SUPABASE_ANON,
+        Authorization: 'Bearer ' + (currentSession?.access_token || SUPABASE_ANON),
+        'Content-Type': 'application/json',
+        Prefer: opts.prefer || (opts.method === 'POST' ? 'return=representation' : ''),
+        ...(opts.headers || {})
+      },
+      method: opts.method || 'GET',
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    });
+    return res;
+  };
+  let res = await doFetch();
+  if (res.status === 401 && currentSession?.refresh_token) {
+    const errBody = await res.clone().json().catch(() => ({}));
+    if ((errBody.message || '').toLowerCase().includes('jwt expired') || (errBody.message || '').toLowerCase().includes('token')) {
+      const refreshed = await refreshSession();
+      if (refreshed) res = await doFetch();
+    }
+  }
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.message || err.error_description || 'שגיאה ' + res.status);
@@ -1343,12 +1374,13 @@ async function signIn() {
   try {
     const data = await sbAuth('token?grant_type=password', { email, password: pass });
     currentSession = data;
+    _scheduleRefresh();
     await onSignIn();
   } catch(e) { document.getElementById('auth-err').textContent = e.message; }
 }
 
 async function onSignIn() {
-  // get user record
+  await ensureFreshToken();
   const meRes = await fetch(SUPABASE_URL + '/auth/v1/user', {
     headers: { apikey: SUPABASE_ANON, Authorization: 'Bearer ' + currentSession.access_token }
   });
@@ -1376,6 +1408,7 @@ async function onSignIn() {
 }
 
 function signOut() {
+  if (_refreshTimer) { clearTimeout(_refreshTimer); _refreshTimer = null; }
   currentSession = null; currentUser = null; currentDbUser = null;
   document.getElementById('app').classList.remove('shown');
   document.getElementById('auth-screen').style.display = 'flex';
@@ -4672,7 +4705,7 @@ async function completeInvite() {
     try {
       loginData = await sbAuth('token?grant_type=password', { email: invite.email, password: pass });
       userId = loginData?.user?.id;
-      currentSession = loginData;
+      currentSession = loginData; _scheduleRefresh();
     } catch(loginErr) {
       // login נכשל — נסה signup
     }
@@ -4683,7 +4716,7 @@ async function completeInvite() {
       try {
         const authData = await sbAuth('signup', { email: invite.email, password: pass });
         userId = authData.user?.id || authData.session?.user?.id;
-        if (authData.session) { currentSession = authData.session; loginData = authData.session; }
+        if (authData.session) { currentSession = authData.session; loginData = authData.session; _scheduleRefresh(); }
       } catch(e2) { signupErr = e2; }
 
       // שלב 3: אם signup נכשל (חשבון כבר קיים עם סיסמה אחרת)
@@ -4700,7 +4733,7 @@ async function completeInvite() {
       try {
         loginData = await sbAuth('token?grant_type=password', { email: invite.email, password: pass });
         userId = userId || loginData?.user?.id;
-        currentSession = loginData;
+        currentSession = loginData; _scheduleRefresh();
       } catch(_) {}
     }
 
@@ -4732,7 +4765,7 @@ async function completeInvite() {
 
     if (!currentSession) {
       loginData = await sbAuth('token?grant_type=password', { email: invite.email, password: pass });
-      currentSession = loginData;
+      currentSession = loginData; _scheduleRefresh();
     }
     closeModal('modal-set-password');
     history.replaceState({}, '', '/');
