@@ -160,8 +160,8 @@ body::before {
 .card-hd { padding: 14px 18px; border-bottom: 1px solid var(--border); font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: color-mix(in srgb, var(--surface2) 50%, var(--surface)); }
 .card-body { padding: 18px; }
 .tbl-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; min-width: 500px; }
-th { padding: 4px 6px; text-align: center; font-size: .72rem; font-weight: 700; color: var(--fg3); background: var(--surface2); border-bottom: 2px solid var(--border); white-space: nowrap; position: relative; user-select: none; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 500px; }
+th { padding: 4px 6px; text-align: center; font-size: .72rem; font-weight: 700; color: var(--fg3); background: var(--surface2); border-bottom: 2px solid var(--border); white-space: nowrap; position: sticky; top: 0; z-index: 2; user-select: none; }
 th.sortable { cursor: pointer; padding-left: 22px; transition: color .15s, background .15s; }
 th.sortable:hover { color: var(--accent); background: var(--accent-lt); }
 th .sort-arrow { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: .8rem; color: var(--fg3); opacity: .6; transition: all .2s; }
@@ -240,6 +240,13 @@ tr:hover td { background: color-mix(in srgb, var(--accent-lt) 55%, var(--surface
 .tile.err { border-top-color: var(--err); }
 .tile.err::before { background: linear-gradient(90deg, var(--err), #fca5a5); }
 .tile.err .tile-val { color: var(--err); }
+
+/* ── COMPACT REPORT TILES ── */
+.rp-tiles { grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 8px; }
+.rp-tiles .tile { padding: 8px 12px; border-top-width: 2px; }
+.rp-tiles .tile::before { height: 2px; }
+.rp-tiles .tile-label { font-size: .7rem; margin-bottom: 2px; }
+.rp-tiles .tile-val { font-size: 1.15rem; }
 
 /* ── MODAL ── */
 .modal-backdrop {
@@ -606,7 +613,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
         <button class="btn-sm btn-danger" onclick="prodBulkDelete()" title="מחק את המוצרים שנבחרו לצמיתות">🗑 מחק נבחרים</button>
         <button class="btn-sm" onclick="prodClearSelection()" style="margin-right:auto" title="בטל את כל הבחירות">ביטול בחירה</button>
       </div>
-      <div class="card"><div class="tbl-wrap">
+      <div class="card"><div id="prod-sort-bar" style="flex-shrink:0"></div><div class="tbl-wrap">
         <table>
           <thead id="prod-thead"></thead>
           <tbody id="prod-tbody"></tbody>
@@ -643,7 +650,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
         <button class="btn-sm btn-danger" onclick="supBulkDelete()" title="מחק את התנועות שנבחרו לצמיתות">🗑️ מחק נבחרים</button>
         <button class="btn-sm" onclick="supClearSelection()" style="margin-right:auto" title="בטל את כל הבחירות">✕ בטל בחירה</button>
       </div>
-      <div class="card"><div class="tbl-wrap">
+      <div class="card"><div id="sup-sort-bar" style="flex-shrink:0"></div><div class="tbl-wrap">
         <table>
           <thead id="sup-thead"></thead>
           <tbody id="sup-tbody"></tbody>
@@ -674,7 +681,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
         <button class="btn-sm btn-danger" onclick="cntBulkDelete()" title="מחק את הספירות שנבחרו לצמיתות">🗑️ מחק נבחרים</button>
         <button class="btn-sm" onclick="cntClearSelection()" style="margin-right:auto" title="בטל את כל הבחירות">✕ בטל בחירה</button>
       </div>
-      <div class="card"><div class="tbl-wrap">
+      <div class="card"><div id="cnt-sort-bar" style="flex-shrink:0"></div><div class="tbl-wrap">
         <table>
           <thead id="cnt-thead"></thead>
           <tbody id="cnt-tbody"></tbody>
@@ -702,11 +709,11 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
       </div>
       <div id="rp-tip" style="display:none;margin:8px 0;padding:8px 14px;background:var(--accent-lt);border-radius:var(--rs);font-size:.8rem;color:var(--accent)">💡 לצפייה בנתונים מדויקים יותר, מומלץ לבחור גם תת-קטגוריה</div>
       <div id="rp-subcat-warn" style="display:none;margin:6px 0;padding:8px 14px;background:#fff3cd;border:1px solid #ffc107;border-radius:var(--rs);font-size:.8rem;color:#856404"></div>
-      <div id="rp-dates-area" style="margin:6px 0;flex-shrink:0"></div>
-      <div id="rp-date-heb" style="font-size:.8rem;color:var(--fg3);margin:4px 0 2px;min-height:18px;flex-shrink:0"></div>
-      <div id="rp-insight" style="margin-bottom:6px;flex-shrink:0"></div>
-      <div id="rp-summary" class="tiles" style="flex-shrink:0"></div>
-      <div id="rp-table"><div class="card"><div class="tbl-wrap">
+      <div id="rp-dates-area" style="margin:4px 0;flex-shrink:0"></div>
+      <div id="rp-date-heb" style="font-size:.76rem;color:var(--fg3);margin:2px 0 1px;min-height:16px;flex-shrink:0"></div>
+      <div id="rp-insight" style="margin-bottom:4px;flex-shrink:0"></div>
+      <div id="rp-summary" class="tiles rp-tiles" style="flex-shrink:0"></div>
+      <div id="rp-table"><div class="card"><div id="rp-sort-bar" style="flex-shrink:0"></div><div class="tbl-wrap">
         <table>
           <thead id="rp-thead"></thead>
           <tbody id="rp-tbody"></tbody>
@@ -1973,21 +1980,27 @@ function _renderThead(tableId, columns, hasCheckbox, checkAllFn) {
     html += '</th>';
   });
   html += '<th style="width:40px"><span class="col-gear-btn" onclick="event.stopPropagation();_openColSettings(\'' + tableId + '\')" title="הגדרת עמודות: שנה סדר, הסתר או הצג עמודות">&#9881;</span></th></tr>';
-  if (sorts.length > 0) {
-    const colSpan = columns.length + (hasCheckbox ? 2 : 1);
-    html += '<tr><td colspan="' + colSpan + '" style="padding:0;border-bottom:1.5px solid color-mix(in srgb, var(--accent) 20%, transparent)"><div class="sort-info-bar">';
-    html += '<span style="font-weight:700;margin-left:6px">&#9776; מיון פעיל:</span>';
-    sorts.forEach((s, i) => {
-      html += '<span class="sort-chip">';
-      html += '<span class="sort-chip-num">' + (i + 1) + '</span>';
-      html += esc(s.label || s.col) + ' ' + (s.dir === 'asc' ? '&#9650;' : '&#9660;');
-      html += '<span class="sort-chip-remove" onclick="event.stopPropagation();_removeSortLevel(\'' + tableId + '\',' + i + ')" title="הסר מיון זה">&#10005;</span>';
-      html += '</span>';
-    });
-    html += '<button class="sort-clear-btn" onclick="_clearSort(\'' + tableId + '\')" title="נקה את כל המיונים">&#10005; נקה הכל</button>';
-    html += '</div></td></tr>';
-  }
   document.getElementById(tableId + '-thead').innerHTML = html;
+
+  const sortBarEl = document.getElementById(tableId + '-sort-bar');
+  if (sortBarEl) {
+    if (sorts.length > 0) {
+      let sb = '<div class="sort-info-bar">';
+      sb += '<span style="font-weight:700;margin-left:6px">&#9776; מיון פעיל:</span>';
+      sorts.forEach((s, i) => {
+        sb += '<span class="sort-chip">';
+        sb += '<span class="sort-chip-num">' + (i + 1) + '</span>';
+        sb += esc(s.label || s.col) + ' ' + (s.dir === 'asc' ? '&#9650;' : '&#9660;');
+        sb += '<span class="sort-chip-remove" onclick="event.stopPropagation();_removeSortLevel(\'' + tableId + '\',' + i + ')" title="הסר מיון זה">&#10005;</span>';
+        sb += '</span>';
+      });
+      sb += '<button class="sort-clear-btn" onclick="_clearSort(\'' + tableId + '\')" title="נקה את כל המיונים">&#10005; נקה הכל</button>';
+      sb += '</div>';
+      sortBarEl.innerHTML = sb;
+    } else {
+      sortBarEl.innerHTML = '';
+    }
+  }
 }
 
 function _toggleSort(tableId, colId, event) {
@@ -3695,14 +3708,12 @@ function renderReport() {
     const openDates = [...new Set(rows.map(r=>r.info.opening.date).filter(Boolean))].sort();
     const closeDates = [...new Set(rows.map(r=>r.info.closing.date).filter(Boolean))].sort();
     const supplyDatesAll = [...new Set(rows.flatMap(r=>r.info.supply.dates))].sort();
-    insightEl.innerHTML = '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:12px 16px;font-size:.82rem;color:var(--fg2);line-height:1.9">' +
-      '<strong style="color:var(--fg1);font-size:.85rem">📊 סיכום תקופה</strong><br>' +
-      (openDates.length ? '📅 ספירת פתיחה: <strong>' + openDates.map(d=>'<span title="' + (fmtHebrewDate(d)||'') + '">' + fmtDate(d) + '</span>').join(', ') + '</strong>' : '📅 אין ספירת פתיחה לתקופה') +
-      ' &nbsp;|&nbsp; ' +
-      (closeDates.length ? '📅 ספירת סגירה: <strong>' + closeDates.map(d=>'<span title="' + (fmtHebrewDate(d)||'') + '">' + fmtDate(d) + '</span>').join(', ') + '</strong>' : '📅 אין ספירת סגירה') +
-      '<br>' +
-      (supplyDatesAll.length ? '📦 אספקות בתקופה: <strong>' + supplyDatesAll.length + '</strong> תאריכים (' + supplyDatesAll.map(fmtDate).join(', ') + ')' : '📦 לא נרשמו אספקות בתקופה') +
-      (turnover !== null ? ' &nbsp;|&nbsp; מחזור מלאי: <strong>' + turnover + '%</strong>' : '') +
+    insightEl.innerHTML = '<div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:6px 12px;font-size:.76rem;color:var(--fg2);line-height:1.6;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center">' +
+      '<strong style="color:var(--fg1);font-size:.78rem">📊 סיכום תקופה</strong>' +
+      '<span>' + (openDates.length ? '📅 פתיחה: <strong>' + openDates.map(d=>'<span title="' + (fmtHebrewDate(d)||'') + '">' + fmtDate(d) + '</span>').join(', ') + '</strong>' : '📅 אין פתיחה') + '</span>' +
+      '<span>' + (closeDates.length ? '📅 סגירה: <strong>' + closeDates.map(d=>'<span title="' + (fmtHebrewDate(d)||'') + '">' + fmtDate(d) + '</span>').join(', ') + '</strong>' : '📅 אין סגירה') + '</span>' +
+      '<span>' + (supplyDatesAll.length ? '📦 אספקות: <strong>' + supplyDatesAll.length + '</strong>' : '📦 אין אספקות') + '</span>' +
+      (turnover !== null ? '<span>מחזור: <strong>' + turnover + '%</strong></span>' : '') +
       '</div>';
   } else if (insightEl) insightEl.innerHTML = '';
 
