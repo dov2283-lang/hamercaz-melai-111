@@ -621,7 +621,8 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
         <div class="hdr-spacer" style="flex:1"></div>
         <input id="prod-search" placeholder="חיפוש שם/ברקוד/מידה..." oninput="renderProducts()" title="הקלד לחיפוש מהיר לפי שם, ברקוד או מידה">
         <select id="prod-cat-filter" onchange="prodCatFilterChanged();renderProducts()" title="סנן לפי קטגוריה"><option value="">כל הקטגוריות</option></select>
-        <select id="prod-subcat-filter" onchange="renderProducts()" title="סנן לפי תת-קטגוריה"><option value="">כל תתי-הקטגוריות</option></select>
+        <select id="prod-subcat-filter" onchange="prodSubcatFilterChanged();renderProducts()" title="סנן לפי תת-קטגוריה"><option value="">כל תתי-הקטגוריות</option></select>
+        <select id="prod-sug-filter" onchange="renderProducts()" title="סנן לפי סוג"><option value="">כל הסוגים</option></select>
         <select id="prod-mida-filter" onchange="renderProducts()" title="סנן לפי מידה"><option value="">כל המידות</option></select>
         <select id="prod-status-filter" onchange="renderProducts()" title="סנן לפי סטטוס מוצר">
           <option value="active">פעילים בלבד</option>
@@ -656,9 +657,10 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
         <select id="sup-cat-filter" onchange="supCatFilterChanged();renderSupply()" title="סנן אספקות לפי קטגוריה">
           <option value="">כל הקטגוריות</option>
         </select>
-        <select id="sup-subcat-filter" onchange="renderSupply()" title="סנן אספקות לפי תת-קטגוריה">
+        <select id="sup-subcat-filter" onchange="supSubcatFilterChanged();renderSupply()" title="סנן אספקות לפי תת-קטגוריה">
           <option value="">כל תתי-הקטגוריות</option>
         </select>
+        <select id="sup-sug-filter" onchange="renderSupply()" title="סנן אספקות לפי סוג"><option value="">כל הסוגים</option></select>
         <select id="sup-date-filter" onchange="renderSupply()" title="סנן אספקות לפי תאריך"><option value="">כל התאריכים</option></select>
         <select id="sup-supplier-filter" onchange="renderSupply()" title="סנן אספקות לפי ספק"><option value="">כל הספקים</option></select>
         <button class="btn-sm" onclick="exportTableExcel('supply')" title="ייצוא לאקסל">📥 ייצוא</button>
@@ -691,7 +693,8 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
         <button class="fbar-toggle" onclick="this.parentElement.classList.toggle('collapsed')">🔍 פילטרים</button>
         <div style="flex:1"></div>
         <select id="cnt-cat-filter" onchange="cntCatFilterChanged();renderCounts()" title="סנן ספירות לפי קטגוריה"><option value="">כל הקטגוריות</option></select>
-        <select id="cnt-subcat-filter" onchange="renderCounts()" title="סנן ספירות לפי תת-קטגוריה"><option value="">כל תתי-הקטגוריות</option></select>
+        <select id="cnt-subcat-filter" onchange="cntSubcatFilterChanged();renderCounts()" title="סנן ספירות לפי תת-קטגוריה"><option value="">כל תתי-הקטגוריות</option></select>
+        <select id="cnt-sug-filter" onchange="renderCounts()" title="סנן ספירות לפי סוג"><option value="">כל הסוגים</option></select>
         <select id="cnt-date-filter" onchange="renderCounts()" title="סנן ספירות לפי תאריך"><option value="">כל התאריכים</option></select>
         <button class="btn-sm" onclick="exportTableExcel('counts')" title="ייצוא לאקסל">📥 ייצוא</button>
         <button class="btn-sm" onclick="openImportModal('counts')" title="ייבוא מאקסל">📤 ייבוא</button>
@@ -726,6 +729,10 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
         <div style="display:flex;flex-direction:column;gap:3px">
           <label style="font-size:.74rem;color:var(--fg3)">תת-קטגוריה</label>
           <select id="rp-subcat" onchange="rpSubcatChanged()" style="min-width:160px"><option value="">כל תת-הקטגוריות</option></select>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:3px">
+          <label style="font-size:.74rem;color:var(--fg3)">סוג</label>
+          <select id="rp-sug-filter" onchange="rpSugChanged()" style="min-width:120px"><option value="">כל הסוגים</option></select>
         </div>
         <div style="display:flex;gap:6px;margin-right:auto;align-self:flex-end">
           <button class="btn-sm" id="rp-view-toggle" onclick="toggleRpView()" style="display:none">📋 תצוגת תנועות</button>
@@ -1605,6 +1612,18 @@ const getProduct = id => products.find(p=>p.id===id);
 const today = () => new Date().toISOString().slice(0,10);
 const uid = () => currentUser?.id;
 
+function _populateSugFilter(sugSelId, catF, subcatF) {
+  const sel = document.getElementById(sugSelId);
+  if (!sel) return;
+  const cur = sel.value;
+  let prods = products.filter(p => p.is_active !== false);
+  if (catF) prods = prods.filter(p => p.category_id === catF);
+  if (subcatF) prods = prods.filter(p => p.subcategory_id === subcatF);
+  const sugs = [...new Set(prods.map(p => p.details?.['סוג']).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">כל הסוגים</option>' + sugs.map(s => '<option value="' + esc(s) + '"' + (s===cur?' selected':'') + '>' + esc(s) + '</option>').join('');
+  if (cur && !sugs.includes(cur)) sel.value = '';
+}
+
 function catBadge(catId) {
   const c = getCat(catId);
   return c ? '<span class="badge badge-cat">' + esc(c.name) + '</span>' : '';
@@ -2315,12 +2334,19 @@ function prodCatFilterChanged() {
   const curSub = subSel.value;
   const subs = catF ? subcategories.filter(s => s.category_id === catF) : subcategories;
   subSel.innerHTML = '<option value="">כל תתי-הקטגוריות</option>' + subs.map(s => '<option value="' + s.id + '"' + (s.id===curSub?' selected':'') + '>' + esc(s.name) + '</option>').join('');
+  prodSubcatFilterChanged();
+}
+function prodSubcatFilterChanged() {
+  const catF = document.getElementById('prod-cat-filter')?.value||'';
+  const subcatF = document.getElementById('prod-subcat-filter')?.value||'';
+  _populateSugFilter('prod-sug-filter', catF, subcatF);
 }
 
 function renderProducts() {
   const q = (document.getElementById('prod-search')?.value||'').toLowerCase();
   const catF = document.getElementById('prod-cat-filter')?.value||'';
   const subcatF = document.getElementById('prod-subcat-filter')?.value||'';
+  const sugF = document.getElementById('prod-sug-filter')?.value||'';
   const midaF = document.getElementById('prod-mida-filter')?.value||'';
   const statusF = document.getElementById('prod-status-filter')?.value||'active';
   const catSel = document.getElementById('prod-cat-filter');
@@ -2332,6 +2358,7 @@ function renderProducts() {
     const subs = catF ? subcategories.filter(s => s.category_id === catF) : subcategories;
     subSel.innerHTML = '<option value="">כל תתי-הקטגוריות</option>' + subs.map(s => '<option value="' + s.id + '"' + (s.id===curSub?' selected':'') + '>' + esc(s.name) + '</option>').join('');
   }
+  _populateSugFilter('prod-sug-filter', catF, subcatF);
   const midaSel = document.getElementById('prod-mida-filter');
   if (midaSel) {
     const curMida = midaSel.value;
@@ -2341,6 +2368,7 @@ function renderProducts() {
   let list = products.filter(p => {
     if (catF && p.category_id !== catF) return false;
     if (subcatF && p.subcategory_id !== subcatF) return false;
+    if (sugF && (p.details?.['סוג']||'') !== sugF) return false;
     if (midaF && String(getProductMida(p)) !== midaF) return false;
     if (statusF === 'active' && p.is_active === false) return false;
     if (statusF === 'inactive' && p.is_active !== false) return false;
@@ -2727,7 +2755,7 @@ function supPopulateFilters() {
   const curCat = catSel.value;
   catSel.innerHTML = '<option value="">כל הקטגוריות</option>' +
     categories.map(c=>`<option value="${c.id}" ${c.id===curCat?'selected':''}>${esc(c.name)}</option>`).join('');
-  supCatFilterChanged();
+  supCatFilterChanged(); // cascades to subcat → sug
 }
 function supCatFilterChanged() {
   const catSel = document.getElementById('sup-cat-filter');
@@ -2738,17 +2766,26 @@ function supCatFilterChanged() {
   const subs = catId ? subcategories.filter(s=>s.category_id===catId) : subcategories;
   subcatSel.innerHTML = '<option value="">כל תתי-הקטגוריות</option>' +
     subs.map(s=>`<option value="${s.id}" ${s.id===curSub?'selected':''}>${esc(s.name)}</option>`).join('');
+  supSubcatFilterChanged();
+}
+function supSubcatFilterChanged() {
+  const catF = document.getElementById('sup-cat-filter')?.value||'';
+  const subcatF = document.getElementById('sup-subcat-filter')?.value||'';
+  _populateSugFilter('sup-sug-filter', catF, subcatF);
 }
 function renderSupply() {
   const filterCat = document.getElementById('sup-cat-filter')?.value||'';
   const filterSubcat = document.getElementById('sup-subcat-filter')?.value||'';
+  const filterSug = document.getElementById('sup-sug-filter')?.value||'';
   const filterSupplier = document.getElementById('sup-supplier-filter')?.value||'';
+  _populateSugFilter('sup-sug-filter', filterCat, filterSubcat);
   let filtered = supply;
-  if (filterCat || filterSubcat) {
+  if (filterCat || filterSubcat || filterSug) {
     filtered = supply.filter(s => {
       const p = getProduct(s.product_id);
       if (filterCat && p?.category_id !== filterCat) return false;
       if (filterSubcat && p?.subcategory_id !== filterSubcat) return false;
+      if (filterSug && (p?.details?.['סוג']||'') !== filterSug) return false;
       return true;
     });
   }
@@ -3309,16 +3346,25 @@ function cntCatFilterChanged() {
   const subs = catId ? subcategories.filter(s=>s.category_id===catId) : subcategories;
   subcatSel.innerHTML = '<option value="">כל תתי-הקטגוריות</option>' +
     subs.map(s=>`<option value="${s.id}" ${s.id===curSub?'selected':''}>${esc(s.name)}</option>`).join('');
+  cntSubcatFilterChanged();
+}
+function cntSubcatFilterChanged() {
+  const catF = document.getElementById('cnt-cat-filter')?.value||'';
+  const subcatF = document.getElementById('cnt-subcat-filter')?.value||'';
+  _populateSugFilter('cnt-sug-filter', catF, subcatF);
 }
 function renderCounts() {
   const filterCat = document.getElementById('cnt-cat-filter')?.value||'';
   const filterSubcat = document.getElementById('cnt-subcat-filter')?.value||'';
+  const filterSug = document.getElementById('cnt-sug-filter')?.value||'';
+  _populateSugFilter('cnt-sug-filter', filterCat, filterSubcat);
   let filtered = counts;
-  if (filterCat || filterSubcat) {
+  if (filterCat || filterSubcat || filterSug) {
     filtered = counts.filter(c => {
       const p = getProduct(c.product_id);
       if (filterCat && p?.category_id !== filterCat) return false;
       if (filterSubcat && p?.subcategory_id !== filterSubcat) return false;
+      if (filterSug && (p?.details?.['סוג']||'') !== filterSug) return false;
       return true;
     });
   }
@@ -3646,6 +3692,7 @@ function rpCatChanged() {
     const subs = catF ? subcategories.filter(s => s.category_id === catF) : subcategories;
     subSel.innerHTML = '<option value="">כל תת-הקטגוריות</option>' + subs.map(s => '<option value="' + s.id + '">' + esc(s.name) + '</option>').join('');
   }
+  _populateSugFilter('rp-sug-filter', catF, '');
   const tipEl = document.getElementById('rp-tip');
   if (tipEl) tipEl.style.display = catF ? '' : 'none';
   rpBuildDateTable();
@@ -3653,14 +3700,22 @@ function rpCatChanged() {
 
 function rpSubcatChanged() {
   _rpOpenDate = null; _rpCloseDate = null; _rpSelectedDates.clear();
+  const catF = document.getElementById('rp-cat')?.value||'';
+  const subcatF = document.getElementById('rp-subcat')?.value||'';
+  _populateSugFilter('rp-sug-filter', catF, subcatF);
   const tipEl = document.getElementById('rp-tip');
-  if (tipEl) tipEl.style.display = document.getElementById('rp-subcat')?.value ? 'none' : '';
+  if (tipEl) tipEl.style.display = subcatF ? 'none' : '';
+  rpBuildDateTable();
+}
+function rpSugChanged() {
+  _rpOpenDate = null; _rpCloseDate = null; _rpSelectedDates.clear();
   rpBuildDateTable();
 }
 
-function rpGetCountDates(catF, subcatF) {
+function rpGetCountDates(catF, subcatF, sugF) {
   const matchProds = products.filter(p =>
-    (!catF || p.category_id === catF) && (!subcatF || p.subcategory_id === subcatF)
+    (!catF || p.category_id === catF) && (!subcatF || p.subcategory_id === subcatF) &&
+    (!sugF || (p.details?.['סוג']||'') === sugF)
   );
   const prodIds = new Set(matchProds.map(p => p.id));
   const dateMap = {};
@@ -3681,6 +3736,7 @@ function rpGetCountDates(catF, subcatF) {
 function rpBuildDateTable() {
   const catF = document.getElementById('rp-cat').value;
   const subcatF = document.getElementById('rp-subcat')?.value || '';
+  const sugF = document.getElementById('rp-sug-filter')?.value || '';
   const area = document.getElementById('rp-dates-area');
   const warnEl = document.getElementById('rp-subcat-warn');
   ['rp-view-toggle','rp-export-btn','rp-print-btn'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
@@ -3696,7 +3752,7 @@ function rpBuildDateTable() {
     if (warnEl) warnEl.style.display = 'none';
     return;
   }
-  const dateRows = rpGetCountDates(catF, subcatF);
+  const dateRows = rpGetCountDates(catF, subcatF, sugF);
   if (!dateRows.length) {
     area.innerHTML = '<div class="empty" style="margin:20px 0">לא נמצאו ספירות מלאי עבור הסינון הנבחר</div>';
     if (warnEl) warnEl.style.display = 'none';
@@ -3793,9 +3849,12 @@ function renderReport() {
     hebEl.innerHTML = '📅 ' + fmtDate(displayFrom) + (hebFrom ? ' <span style="color:var(--fg3);font-size:.85em">' + hebFrom + '</span>' : '') + ' — ' + fmtDate(displayTo) + (hebTo ? ' <span style="color:var(--fg3);font-size:.85em">' + hebTo + '</span>' : '');
   }
 
+  const sugF = document.getElementById('rp-sug-filter')?.value || '';
+  _populateSugFilter('rp-sug-filter', catF, subcatF);
   const list = products.filter(p =>
     (!catF || p.category_id === catF) &&
-    (!subcatF || p.subcategory_id === subcatF)
+    (!subcatF || p.subcategory_id === subcatF) &&
+    (!sugF || (p.details?.['סוג']||'') === sugF)
   );
   let tO=0, tA=0, tC=0, tS=0, tP=0;
 
@@ -4038,8 +4097,10 @@ function exportTableExcel(type) {
       if (!p) return false;
       const catF = document.getElementById('sup-cat-filter')?.value;
       const subcatF = document.getElementById('sup-subcat-filter')?.value;
+      const sugF = document.getElementById('sup-sug-filter')?.value;
       if (catF && p.category_id !== catF) return false;
       if (subcatF && p.subcategory_id !== subcatF) return false;
+      if (sugF && (p?.details?.['סוג']||'') !== sugF) return false;
       return true;
     });
     filtered.forEach(s => {
