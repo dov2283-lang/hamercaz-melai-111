@@ -637,6 +637,9 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
         <span id="prod-bulk-count" style="font-size:.85rem;font-weight:600;color:var(--fg)"></span>
         <button class="btn-sm" onclick="prodBulkToggleActive(true)" title="הפעל את המוצרים שנבחרו">✅ סמן כפעיל</button>
         <button class="btn-sm" onclick="prodBulkToggleActive(false)" title="השבת את המוצרים שנבחרו">🚫 סמן כלא פעיל</button>
+        <button class="btn-sm" onclick="prodBulkChangeCategory()" title="שנה קטגוריה למוצרים שנבחרו">📁 שנה קטגוריה</button>
+        <button class="btn-sm" onclick="prodBulkChangeSubcategory()" title="שנה תת-קטגוריה למוצרים שנבחרו">📂 שנה תת-קטגוריה</button>
+        <button class="btn-sm" onclick="prodBulkChangeDetail()" title="שנה פרט למוצרים שנבחרו">🏷 שנה פרט</button>
         <button class="btn-sm btn-danger" onclick="prodBulkDelete()" title="מחק את המוצרים שנבחרו לצמיתות">🗑 מחק נבחרים</button>
         <button class="btn-sm" onclick="prodClearSelection()" style="margin-right:auto" title="בטל את כל הבחירות">ביטול בחירה</button>
       </div>
@@ -1295,6 +1298,17 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
     <div id="insights-list" style="max-height:60vh;overflow-y:auto"></div>
     <div class="modal-actions">
       <button class="btn" onclick="closeModal('modal-insights')">סגור</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-bulk-edit">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-title" id="bulk-edit-title">שינוי מרובה</div>
+    <div id="bulk-edit-body"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('modal-bulk-edit')">ביטול</button>
+      <button class="btn btn-primary" id="bulk-edit-save">שמור</button>
     </div>
   </div>
 </div>
@@ -2520,6 +2534,141 @@ async function prodBulkDelete() {
     if (idx !== -1) products[idx].is_active = false;
   }
   _prodSelected.clear();
+  renderProducts(); renderDashboard();
+}
+
+function prodBulkChangeCategory() {
+  if (!userCanEdit()) { alert('אין לך הרשאת עריכה'); return; }
+  const ids = [..._prodSelected];
+  if (!ids.length) return;
+  const body = document.getElementById('bulk-edit-body');
+  body.innerHTML = '<div class="form-group"><label>קטגוריה חדשה</label><select id="bulk-cat">' +
+    '<option value="">-- בחר --</option>' +
+    categories.map(c => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('') +
+    '</select></div>' +
+    '<div class="form-group"><label>תת-קטגוריה חדשה</label><select id="bulk-subcat"><option value="">-- בחר קטגוריה קודם --</option></select></div>' +
+    '<div style="font-size:.8rem;color:var(--fg3);margin-top:4px">ישפיע על ' + ids.length + ' מוצרים ועל כל האספקות והספירות שלהם</div>';
+  document.getElementById('bulk-cat').onchange = function() {
+    const catId = this.value;
+    const subSel = document.getElementById('bulk-subcat');
+    const subs = catId ? subcategories.filter(s => s.category_id === catId) : [];
+    subSel.innerHTML = '<option value="">-- בחר --</option>' + subs.map(s => '<option value="' + s.id + '">' + esc(s.name) + '</option>').join('');
+  };
+  document.getElementById('bulk-edit-title').textContent = '📁 שינוי קטגוריה ל-' + ids.length + ' מוצרים';
+  document.getElementById('bulk-edit-save').onclick = () => doBulkCategoryChange(ids);
+  openModal('modal-bulk-edit');
+}
+
+async function doBulkCategoryChange(ids) {
+  const catId = document.getElementById('bulk-cat').value;
+  const subcatId = document.getElementById('bulk-subcat').value;
+  if (!catId) { alert('נא לבחור קטגוריה'); return; }
+  if (!subcatId) { alert('נא לבחור תת-קטגוריה'); return; }
+  const catName = getCat(catId)?.name || '';
+  const subName = getSubcat(subcatId)?.name || '';
+  if (!confirm('לשנות ' + ids.length + ' מוצרים לקטגוריה "' + catName + ' > ' + subName + '"?\n\nהשינוי ישפיע גם על הצגת האספקות והספירות.')) return;
+  for (const id of ids) {
+    await sb('products?id=eq.' + id, { method: 'PATCH', body: { category_id: catId, subcategory_id: subcatId }, prefer: 'return=minimal' });
+    const idx = products.findIndex(p => p.id === id);
+    if (idx !== -1) { products[idx].category_id = catId; products[idx].subcategory_id = subcatId; }
+  }
+  _prodSelected.clear();
+  closeModal('modal-bulk-edit');
+  renderProducts(); renderDashboard();
+}
+
+function prodBulkChangeSubcategory() {
+  if (!userCanEdit()) { alert('אין לך הרשאת עריכה'); return; }
+  const ids = [..._prodSelected];
+  if (!ids.length) return;
+  const catIds = [...new Set(ids.map(id => getProduct(id)?.category_id).filter(Boolean))];
+  if (catIds.length > 1) { alert('לא ניתן לשנות תת-קטגוריה כשנבחרו מוצרים ממספר קטגוריות שונות.\nסנן קודם לפי קטגוריה אחת.'); return; }
+  const catId = catIds[0];
+  const catName = getCat(catId)?.name || '';
+  const subs = subcategories.filter(s => s.category_id === catId);
+  const body = document.getElementById('bulk-edit-body');
+  body.innerHTML = '<div style="font-size:.84rem;color:var(--fg2);margin-bottom:8px">קטגוריה: <strong>' + esc(catName) + '</strong></div>' +
+    '<div class="form-group"><label>תת-קטגוריה חדשה</label><select id="bulk-subcat">' +
+    '<option value="">-- בחר --</option>' +
+    subs.map(s => '<option value="' + s.id + '">' + esc(s.name) + '</option>').join('') +
+    '</select></div>' +
+    '<div style="font-size:.8rem;color:var(--fg3);margin-top:4px">ישפיע על ' + ids.length + ' מוצרים ועל כל האספקות והספירות שלהם</div>';
+  document.getElementById('bulk-edit-title').textContent = '📂 שינוי תת-קטגוריה ל-' + ids.length + ' מוצרים';
+  document.getElementById('bulk-edit-save').onclick = () => doBulkSubcategoryChange(ids, catId);
+  openModal('modal-bulk-edit');
+}
+
+async function doBulkSubcategoryChange(ids, catId) {
+  const subcatId = document.getElementById('bulk-subcat').value;
+  if (!subcatId) { alert('נא לבחור תת-קטגוריה'); return; }
+  const subName = getSubcat(subcatId)?.name || '';
+  if (!confirm('לשנות ' + ids.length + ' מוצרים לתת-קטגוריה "' + subName + '"?\n\nהשינוי ישפיע גם על הצגת האספקות והספירות.')) return;
+  for (const id of ids) {
+    await sb('products?id=eq.' + id, { method: 'PATCH', body: { subcategory_id: subcatId }, prefer: 'return=minimal' });
+    const idx = products.findIndex(p => p.id === id);
+    if (idx !== -1) products[idx].subcategory_id = subcatId;
+  }
+  _prodSelected.clear();
+  closeModal('modal-bulk-edit');
+  renderProducts(); renderDashboard();
+}
+
+function prodBulkChangeDetail() {
+  if (!userCanEdit()) { alert('אין לך הרשאת עריכה'); return; }
+  const ids = [..._prodSelected];
+  if (!ids.length) return;
+  const allDetails = new Set();
+  ids.forEach(id => {
+    const p = getProduct(id);
+    if (p?.details) Object.keys(p.details).forEach(k => allDetails.add(k));
+    const dt = getDetailTypes(p?.subcategory_id);
+    dt.forEach(d => { if (d.name) allDetails.add(d.name); });
+  });
+  const detailNames = [...allDetails].sort();
+  const body = document.getElementById('bulk-edit-body');
+  body.innerHTML = '<div class="form-group"><label>שם הפרט</label>' +
+    (detailNames.length
+      ? '<select id="bulk-detail-key"><option value="">-- בחר --</option>' +
+        detailNames.map(n => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join('') +
+        '<option value="__custom__">אחר (הזן ידנית)...</option></select>' +
+        '<input id="bulk-detail-key-custom" placeholder="שם פרט חדש" style="display:none;margin-top:4px">'
+      : '<input id="bulk-detail-key-custom" placeholder="שם הפרט">') +
+    '</div>' +
+    '<div class="form-group"><label>ערך חדש</label><input id="bulk-detail-val" placeholder="השאר ריק כדי למחוק את הפרט"></div>' +
+    '<div style="font-size:.8rem;color:var(--fg3);margin-top:4px">ישפיע על ' + ids.length + ' מוצרים. שדה ריק = מחיקת הפרט מכל הנבחרים</div>';
+  if (detailNames.length) {
+    document.getElementById('bulk-detail-key').onchange = function() {
+      document.getElementById('bulk-detail-key-custom').style.display = this.value === '__custom__' ? '' : 'none';
+      if (this.value && this.value !== '__custom__') {
+        const vals = [...new Set(ids.map(id => getProduct(id)?.details?.[this.value]).filter(Boolean))];
+        document.getElementById('bulk-detail-val').placeholder = vals.length === 1 ? 'ערך נוכחי: ' + vals[0] : vals.length ? 'ערכים שונים (' + vals.length + ')' : 'אין ערך קיים';
+      }
+    };
+  }
+  document.getElementById('bulk-edit-title').textContent = '🏷 שינוי פרט ל-' + ids.length + ' מוצרים';
+  document.getElementById('bulk-edit-save').onclick = () => doBulkDetailChange(ids);
+  openModal('modal-bulk-edit');
+}
+
+async function doBulkDetailChange(ids) {
+  const selEl = document.getElementById('bulk-detail-key');
+  const customEl = document.getElementById('bulk-detail-key-custom');
+  const key = (selEl && selEl.value !== '__custom__' && selEl.value) ? selEl.value : customEl?.value?.trim();
+  if (!key) { alert('נא לבחור או להזין שם פרט'); return; }
+  const val = document.getElementById('bulk-detail-val').value.trim();
+  const action = val ? 'לשנות את "' + key + '" ל-"' + val + '"' : 'למחוק את "' + key + '"';
+  if (!confirm(action + ' ב-' + ids.length + ' מוצרים?\n\nהשינוי ישפיע גם על הצגת האספקות והספירות.')) return;
+  for (const id of ids) {
+    const p = getProduct(id);
+    const details = { ...(p?.details || {}) };
+    if (val) details[key] = val; else delete details[key];
+    const body = { details: Object.keys(details).length ? details : null };
+    await sb('products?id=eq.' + id, { method: 'PATCH', body, prefer: 'return=minimal' });
+    const idx = products.findIndex(x => x.id === id);
+    if (idx !== -1) products[idx].details = Object.keys(details).length ? details : null;
+  }
+  _prodSelected.clear();
+  closeModal('modal-bulk-edit');
   renderProducts(); renderDashboard();
 }
 
