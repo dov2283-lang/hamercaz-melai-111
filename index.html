@@ -2556,7 +2556,7 @@ function prodBulkChangeCategory() {
   };
   document.getElementById('bulk-edit-title').textContent = '📁 שינוי קטגוריה ל-' + ids.length + ' מוצרים';
   document.getElementById('bulk-edit-save').onclick = () => doBulkCategoryChange(ids);
-  openModal('modal-bulk-edit');
+  document.getElementById('modal-bulk-edit').classList.add('open');
 }
 
 async function doBulkCategoryChange(ids) {
@@ -2595,7 +2595,7 @@ function prodBulkChangeSubcategory() {
     '<div style="font-size:.8rem;color:var(--fg3);margin-top:4px">ישפיע על ' + ids.length + ' מוצרים ועל כל האספקות והספירות שלהם</div>';
   document.getElementById('bulk-edit-title').textContent = '📂 שינוי תת-קטגוריה ל-' + ids.length + ' מוצרים';
   document.getElementById('bulk-edit-save').onclick = () => doBulkSubcategoryChange(ids, catId);
-  openModal('modal-bulk-edit');
+  document.getElementById('modal-bulk-edit').classList.add('open');
 }
 
 async function doBulkSubcategoryChange(ids, catId) {
@@ -2647,7 +2647,7 @@ function prodBulkChangeDetail() {
   }
   document.getElementById('bulk-edit-title').textContent = '🏷 שינוי פרט ל-' + ids.length + ' מוצרים';
   document.getElementById('bulk-edit-save').onclick = () => doBulkDetailChange(ids);
-  openModal('modal-bulk-edit');
+  document.getElementById('modal-bulk-edit').classList.add('open');
 }
 
 async function doBulkDetailChange(ids) {
