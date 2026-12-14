@@ -308,6 +308,17 @@ td strong { font-size: .76rem; }
 .qt-footer { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-top:12px; padding-top:12px; border-top:1px solid var(--border); }
 .qt-summary { font-size:.78rem; font-weight:600; color:var(--fg2); }
 .qt-footer-btns { display:flex; gap:6px; flex-wrap:wrap; }
+.qt-drafts-modal { width:100%; max-width:650px; max-height:85vh; display:flex; flex-direction:column; padding:18px; }
+.qt-drafts-list { flex:1; overflow-y:auto; }
+.qt-draft-card { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:var(--rs); margin-bottom:6px; background:var(--surface); cursor:pointer; transition:background .15s; }
+.qt-draft-card:hover { background:var(--surface2); }
+.qt-draft-card .qt-draft-info { flex:1; min-width:0; }
+.qt-draft-card .qt-draft-name { font-weight:600; font-size:.84rem; color:var(--fg); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.qt-draft-card .qt-draft-meta { font-size:.72rem; color:var(--fg3); margin-top:2px; }
+.qt-draft-card .qt-draft-actions { display:flex; gap:4px; flex-shrink:0; }
+.qt-draft-card .qt-draft-actions button { background:none; border:none; cursor:pointer; font-size:.88rem; padding:4px 6px; border-radius:4px; opacity:.6; }
+.qt-draft-card .qt-draft-actions button:hover { opacity:1; background:var(--surface2); }
+.qt-drafts-empty { text-align:center; padding:40px 20px; color:var(--fg3); font-size:.84rem; }
 .qt-preview-modal { width:100%; max-width:90vw; max-height:90vh; display:flex; flex-direction:column; padding:18px; }
 .qt-preview-wrap { flex:1; overflow:auto; }
 .qt-preview-wrap table { width:100%; border-collapse:collapse; font-size:.78rem; }
@@ -1009,6 +1020,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
       <div class="qt-footer-btns">
         <button class="btn" onclick="qtPasteExcel()" style="font-size:.78rem">📋 הדבק מאקסל</button>
         <button class="btn" onclick="qtSaveDraft()" style="font-size:.78rem">💾 שמור טיוטה</button>
+        <button class="btn" onclick="qtOpenDrafts()" style="font-size:.78rem">📂 טיוטות</button>
         <button class="btn" onclick="closeModal('modal-quick-table')" style="font-size:.78rem">ביטול</button>
         <button class="btn btn-primary" onclick="qtShowPreview()" style="font-size:.78rem">הצג נתונים לפני שמירה</button>
       </div>
@@ -1032,6 +1044,18 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
     <div class="modal-actions" style="margin-top:12px">
       <button class="btn" onclick="closeModal('modal-quick-table-preview')">חזור לעריכה</button>
       <button class="btn btn-primary" id="qt-save-all-btn" onclick="qtSaveAll()">שמור הכל</button>
+    </div>
+  </div>
+</div>
+
+<!-- טיוטות טבלה מהירה -->
+<div class="modal-backdrop" id="modal-qt-drafts">
+  <div class="modal qt-drafts-modal">
+    <div class="modal-title" style="margin-bottom:12px">📂 טיוטות שמורות</div>
+    <div class="qt-drafts-list" id="qt-drafts-list"></div>
+    <div class="modal-actions" style="margin-top:12px">
+      <button class="btn" onclick="closeModal('modal-qt-drafts')">סגור</button>
+      <button class="btn" onclick="qtClearAllDrafts()" style="font-size:.78rem;color:var(--danger,#e53935)">🗑️ מחק הכל</button>
     </div>
   </div>
 </div>
@@ -6723,30 +6747,18 @@ function openQuickTable(type) {
   _qtRows = [];
   _qtDetailTypes = [];
   qtRenderTable();
-  // check draft
+  document.getElementById('modal-quick-table').classList.add('open');
+  // check for saved drafts
   try {
-    const draft = JSON.parse(localStorage.getItem('quickTableDraft'));
-    if (draft && draft.rows && draft.rows.length) {
-      const d = new Date(draft.timestamp);
-      const dStr = d.toLocaleDateString('he-IL') + ' ' + d.toLocaleTimeString('he-IL', {hour:'2-digit',minute:'2-digit'});
-      if (confirm('נמצאה טיוטה מ-' + dStr + ' (' + draft.rows.length + ' שורות). לשחזר?')) {
-        if (draft.header) {
-          if (draft.header.type) document.getElementById('qt-type').value = draft.header.type;
-          if (draft.header.date) document.getElementById('qt-date').value = draft.header.date;
-          if (draft.header.catId) {
-            document.getElementById('qt-cat').value = draft.header.catId;
-            qtCatChange();
-            if (draft.header.subcatId) document.getElementById('qt-subcat').value = draft.header.subcatId;
-          }
-          if (draft.header.supplierId) document.getElementById('qt-supplier').value = draft.header.supplierId;
-          qtSubcatChange();
-        }
-        _qtRows = draft.rows;
-        qtRenderTable();
-      }
+    const drafts = _qtGetDrafts();
+    // also check old single draft
+    let oldDraft = null;
+    try { oldDraft = JSON.parse(localStorage.getItem('quickTableDraft')); } catch(e) {}
+    const totalDrafts = drafts.length + (oldDraft && oldDraft.rows && oldDraft.rows.length ? 1 : 0);
+    if (totalDrafts > 0 && confirm('יש ' + totalDrafts + ' טיוטות שמורות. לפתוח את רשימת הטיוטות?')) {
+      qtOpenDrafts();
     }
   } catch(e) {}
-  document.getElementById('modal-quick-table').classList.add('open');
 }
 
 function qtCatChange() {
@@ -6986,7 +6998,22 @@ function qtCellKey(e, rowIdx, colIdx) {
   }
 }
 
-// Draft save/restore
+// Draft save/restore — multiple drafts
+function _qtGetDrafts() {
+  try { return JSON.parse(localStorage.getItem('quickTableDrafts')) || []; } catch(e) { return []; }
+}
+function _qtSetDrafts(arr) {
+  try { localStorage.setItem('quickTableDrafts', JSON.stringify(arr)); } catch(e) {}
+}
+function _qtDraftName(header) {
+  const parts = [];
+  if (header.catId) { const c = getCat(header.catId); if (c) parts.push(c.name); }
+  if (header.subcatId) { const s = getSubcat(header.subcatId); if (s) parts.push(s.name); }
+  if (parts.length === 0) parts.push(header.type === 'supply' ? 'אספקה' : 'ספירה');
+  if (header.date) parts.push(header.date);
+  return parts.join(' / ');
+}
+
 function qtSaveDraft() {
   try {
     const header = {
@@ -6998,9 +7025,93 @@ function qtSaveDraft() {
     };
     const rows = _qtRows.filter(r => r.name.trim());
     if (!rows.length) { alert('אין נתונים לשמירה'); return; }
-    localStorage.setItem('quickTableDraft', JSON.stringify({ header, rows, timestamp: Date.now() }));
-    alert('טיוטה נשמרה (' + rows.length + ' שורות)');
+    const drafts = _qtGetDrafts();
+    const name = _qtDraftName(header);
+    drafts.push({ id: Date.now(), name, header, rows, timestamp: Date.now() });
+    _qtSetDrafts(drafts);
+    alert('טיוטה נשמרה: "' + name + '" (' + rows.length + ' שורות)');
   } catch(e) { alert('שגיאה בשמירת טיוטה'); }
+}
+
+function qtOpenDrafts() {
+  const drafts = _qtGetDrafts();
+  // also migrate old single draft
+  try {
+    const old = JSON.parse(localStorage.getItem('quickTableDraft'));
+    if (old && old.rows && old.rows.length) {
+      const name = old.header ? _qtDraftName(old.header) : 'טיוטה ישנה';
+      drafts.unshift({ id: old.timestamp || Date.now() - 1, name, header: old.header || {}, rows: old.rows, timestamp: old.timestamp || Date.now() });
+      _qtSetDrafts(drafts);
+      localStorage.removeItem('quickTableDraft');
+    }
+  } catch(e) {}
+  _qtRenderDraftsList(drafts);
+  document.getElementById('modal-qt-drafts').classList.add('open');
+}
+
+function _qtRenderDraftsList(drafts) {
+  const container = document.getElementById('qt-drafts-list');
+  if (!drafts || !drafts.length) {
+    container.innerHTML = '<div class="qt-drafts-empty">אין טיוטות שמורות</div>';
+    return;
+  }
+  const sorted = [...drafts].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+  container.innerHTML = sorted.map(d => {
+    const date = new Date(d.timestamp);
+    const dateStr = date.toLocaleDateString('he-IL') + ' ' + date.toLocaleTimeString('he-IL', {hour:'2-digit', minute:'2-digit'});
+    const typeName = d.header && d.header.type === 'supply' ? 'אספקה' : 'ספירה';
+    const rowCount = d.rows ? d.rows.length : 0;
+    return '<div class="qt-draft-card" onclick="qtLoadDraft(' + d.id + ')">' +
+      '<div class="qt-draft-info">' +
+        '<div class="qt-draft-name">' + esc(d.name || 'טיוטה') + '</div>' +
+        '<div class="qt-draft-meta">' + esc(typeName) + ' | ' + rowCount + ' שורות | ' + esc(dateStr) + '</div>' +
+      '</div>' +
+      '<div class="qt-draft-actions" onclick="event.stopPropagation()">' +
+        '<button onclick="qtDeleteDraft(' + d.id + ')" title="מחק">🗑️</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function qtLoadDraft(draftId) {
+  const drafts = _qtGetDrafts();
+  const draft = drafts.find(d => d.id === draftId);
+  if (!draft) { alert('טיוטה לא נמצאה'); return; }
+  if (_qtRows.some(r => r.name.trim()) && !confirm('יש נתונים בטבלה. לטעון את הטיוטה במקומם?')) return;
+  if (draft.header) {
+    if (draft.header.type) document.getElementById('qt-type').value = draft.header.type;
+    if (draft.header.date) document.getElementById('qt-date').value = draft.header.date;
+    if (draft.header.catId) {
+      document.getElementById('qt-cat').value = draft.header.catId;
+      qtCatChange();
+      if (draft.header.subcatId) document.getElementById('qt-subcat').value = draft.header.subcatId;
+    }
+    if (draft.header.supplierId) document.getElementById('qt-supplier').value = draft.header.supplierId;
+    qtSubcatChange();
+  }
+  _qtRows = draft.rows || [];
+  _qtRows.forEach((row, i) => { if (row.name.trim()) qtRecheck(i); });
+  qtRenderTable();
+  closeModal('modal-qt-drafts');
+}
+
+function qtDeleteDraft(draftId) {
+  const drafts = _qtGetDrafts();
+  const idx = drafts.findIndex(d => d.id === draftId);
+  if (idx < 0) return;
+  const name = drafts[idx].name || 'טיוטה';
+  if (!confirm('למחוק את הטיוטה "' + name + '"?')) return;
+  drafts.splice(idx, 1);
+  _qtSetDrafts(drafts);
+  _qtRenderDraftsList(drafts);
+}
+
+function qtClearAllDrafts() {
+  const drafts = _qtGetDrafts();
+  if (!drafts.length) { alert('אין טיוטות למחיקה'); return; }
+  if (!confirm('למחוק את כל ' + drafts.length + ' הטיוטות?')) return;
+  _qtSetDrafts([]);
+  _qtRenderDraftsList([]);
 }
 
 // Excel paste
@@ -7194,7 +7305,7 @@ async function qtSaveAll() {
       }
       insertedCount++;
     }
-    // cleanup draft
+    // cleanup drafts
     try { localStorage.removeItem('quickTableDraft'); } catch(e) {}
     closeModal('modal-quick-table-preview');
     closeModal('modal-quick-table');
