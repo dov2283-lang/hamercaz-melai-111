@@ -146,6 +146,7 @@ body::before {
 .panel { display: none; }
 .panel.active { display: flex; flex-direction: column; animation: panelFadeIn .25s ease-out; flex: 1; min-height: 0; }
 #tab-dashboard.active, #tab-categories.active, #tab-admin.active { overflow-y: auto; }
+#tab-dashboard.active > * { flex-shrink: 0; }
 #tab-products.active, #tab-supply.active, #tab-counts.active, #tab-reports.active, #tab-suppliers.active { overflow: hidden; }
 #tab-products.active > .card:last-of-type,
 #tab-supply.active > .card:last-of-type,
