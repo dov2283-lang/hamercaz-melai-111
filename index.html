@@ -147,8 +147,14 @@ body::before {
 .panel.active { display: flex; flex-direction: column; animation: panelFadeIn .25s ease-out; flex: 1; min-height: 0; }
 #tab-dashboard.active, #tab-categories.active, #tab-admin.active { overflow-y: auto; }
 #tab-products.active, #tab-supply.active, #tab-counts.active, #tab-reports.active, #tab-suppliers.active { overflow: hidden; }
-.panel.active > .card:last-of-type { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.panel.active > .card:last-of-type > .tbl-wrap { flex: 1; overflow-y: auto; }
+#tab-products.active > .card:last-of-type,
+#tab-supply.active > .card:last-of-type,
+#tab-counts.active > .card:last-of-type,
+#tab-suppliers.active > .card:last-of-type { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+#tab-products.active > .card:last-of-type > .tbl-wrap,
+#tab-supply.active > .card:last-of-type > .tbl-wrap,
+#tab-counts.active > .card:last-of-type > .tbl-wrap,
+#tab-suppliers.active > .card:last-of-type > .tbl-wrap { flex: 1; overflow-y: auto; }
 .panel.active > #rp-table { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .panel.active > #rp-table > .card { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .panel.active > #rp-table > .card > .tbl-wrap { flex: 1; overflow-y: auto; }
