@@ -874,13 +874,15 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
     </div>
     <div class="form-group">
       <label>מוצר *</label>
-      <select id="sup-product-base" onchange="onSupBaseProductChange()"></select>
+      <div style="display:flex;gap:6px;align-items:center">
+        <select id="sup-product-base" onchange="onSupBaseProductChange()" style="flex:1"></select>
+        <button type="button" class="btn-sm" onclick="openQuickAddProduct('supply')" title="הוסף מוצר חדש" style="white-space:nowrap;padding:4px 10px;font-size:.78rem;background:#e3f2fd;border-color:#2196f3;color:#1565c0">+ חדש</button>
+      </div>
       <input type="hidden" id="sup-product">
     </div>
     <div id="sup-details-fields"></div>
-    <!-- אינדיקטור מוצר שזוהה / לא זוהה -->
     <div id="sup-product-match" style="margin-top:-4px;margin-bottom:8px;font-size:.82rem;display:none"></div>
-    <div style="margin-top:4px;margin-bottom:8px" id="sup-add-product-link" style="display:none">
+    <div id="sup-add-product-link" style="margin-top:4px;margin-bottom:8px;display:none">
       <span onclick="openQuickAddProduct('supply')" style="font-size:.8rem;color:var(--accent);cursor:pointer;text-decoration:underline">+ הוסף מוצר חדש לרשימה</span>
     </div>
     <div class="form-group"><label>כמות *</label><input type="number" id="sup-qty" min="0"></div>
@@ -908,13 +910,15 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
     </div>
     <div class="form-group">
       <label>מוצר *</label>
-      <select id="cnt-product-base" onchange="onCntBaseProductChange()"></select>
+      <div style="display:flex;gap:6px;align-items:center">
+        <select id="cnt-product-base" onchange="onCntBaseProductChange()" style="flex:1"></select>
+        <button type="button" class="btn-sm" onclick="openQuickAddProduct('count')" title="הוסף מוצר חדש" style="white-space:nowrap;padding:4px 10px;font-size:.78rem;background:#e3f2fd;border-color:#2196f3;color:#1565c0">+ חדש</button>
+      </div>
       <input type="hidden" id="cnt-product">
     </div>
     <div id="cnt-details-fields"></div>
-    <!-- אינדיקטור מוצר שזוהה / לא זוהה -->
     <div id="cnt-product-match" style="margin-top:-4px;margin-bottom:8px;font-size:.82rem;display:none"></div>
-    <div style="margin-top:4px;margin-bottom:8px" id="cnt-add-product-link" style="display:none">
+    <div id="cnt-add-product-link" style="margin-top:4px;margin-bottom:8px;display:none">
       <span onclick="openQuickAddProduct('count')" style="font-size:.8rem;color:var(--accent);cursor:pointer;text-decoration:underline">+ הוסף מוצר חדש לרשימה</span>
     </div>
     <div class="form-group"><label>כמות *</label><input type="number" id="cnt-count" min="0"></div>
@@ -936,7 +940,8 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
     <input type="hidden" id="qp-caller">
     <div class="form-group"><label>שם מוצר *</label><input id="qp-name" placeholder="שם המוצר"></div>
     <div class="form-group"><label>קטגוריה *</label><select id="qp-cat" onchange="onQpCatChange()"><option value="">-- בחר קטגוריה --</option></select></div>
-    <div class="form-group"><label>תת-קטגוריה</label><select id="qp-subcat"><option value="">-- בחר תת-קטגוריה --</option></select></div>
+    <div class="form-group"><label>תת-קטגוריה</label><select id="qp-subcat" onchange="onQpSubcatChange()"><option value="">-- בחר תת-קטגוריה --</option></select></div>
+    <div id="qp-detail-fields"></div>
     <div class="form-group"><label>ברקוד</label><input id="qp-barcode" placeholder="אופציונלי"></div>
     <div class="modal-actions">
       <button class="btn" onclick="closeModal('modal-quick-product')">ביטול</button>
@@ -2834,6 +2839,7 @@ function openQuickAddProduct(caller) {
   document.getElementById('qp-cat').innerHTML = '<option value="">-- בחר קטגוריה --</option>' +
     availCats.map(c => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('');
   document.getElementById('qp-subcat').innerHTML = '<option value="">-- בחר תת-קטגוריה --</option>';
+  document.getElementById('qp-detail-fields').innerHTML = '';
   document.getElementById('modal-quick-product').classList.add('open');
 }
 
@@ -2842,6 +2848,26 @@ function onQpCatChange() {
   const subs = subcategories.filter(s => s.category_id === catId);
   document.getElementById('qp-subcat').innerHTML = '<option value="">-- ללא תת-קטגוריה --</option>' +
     subs.map(s => '<option value="' + s.id + '">' + esc(s.name) + '</option>').join('');
+  document.getElementById('qp-detail-fields').innerHTML = '';
+}
+function onQpSubcatChange() {
+  const subcatId = document.getElementById('qp-subcat').value;
+  const container = document.getElementById('qp-detail-fields');
+  if (!subcatId) { container.innerHTML = ''; return; }
+  const detailTypes = getDetailTypes(subcatId);
+  if (!detailTypes.length) { container.innerHTML = ''; return; }
+  container.innerHTML =
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:8px">' +
+    detailTypes.map(dt => {
+      if (dt.allowedValues && dt.allowedValues.length) {
+        const opts = dt.allowedValues.map(v => '<option value="' + esc(String(v)) + '">' + esc(String(v)) + '</option>').join('');
+        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><select data-qp-detail="' + esc(dt.label) + '"><option value="">—</option>' + opts + '</select></div>';
+      } else if (dt.inputType === 'number') {
+        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><input type="number" data-qp-detail="' + esc(dt.label) + '" step="any"></div>';
+      } else {
+        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><input type="text" data-qp-detail="' + esc(dt.label) + '"></div>';
+      }
+    }).join('') + '</div>';
 }
 
 async function saveQuickProduct() {
@@ -2857,9 +2883,16 @@ async function saveQuickProduct() {
   const dup = products.find(p => p.name.trim().toLowerCase() === name.toLowerCase() && p.category_id === catId);
   if (dup) { errEl.textContent = 'מוצר בשם זה כבר קיים בקטגוריה זו'; return; }
   errEl.textContent = '';
+  const details = {};
+  document.querySelectorAll('#qp-detail-fields [data-qp-detail]').forEach(el => {
+    const k = el.getAttribute('data-qp-detail');
+    const v = el.value.trim();
+    if (v) details[k] = el.type === 'number' ? (parseFloat(v) || v) : v;
+  });
   const body = { name, owner_id: orgOwnerId(), category_id: catId, is_active: true };
   if (subcatId) body.subcategory_id = subcatId;
   if (barcode) body.barcode = barcode;
+  if (Object.keys(details).length) body.details = details;
   const [newProd] = await sb('products', { method: 'POST', body, prefer: 'return=representation' });
   if (!newProd) { errEl.textContent = 'שגיאה בשמירה, נסה שוב'; return; }
   products.push(newProd);
