@@ -568,6 +568,23 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
   .main-content { grid-column: 1 !important; grid-row: 3; overflow: hidden !important; }
   .status-bar { grid-row: 4; }
 }
+/* ── Progress Overlay (bouncing boxes) ── */
+.progress-overlay { position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s }
+.progress-overlay.visible { opacity:1 }
+.progress-box { background:var(--card);border-radius:16px;padding:28px 36px;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.2);min-width:200px }
+.progress-bounce { display:flex;gap:6px;align-items:flex-end;justify-content:center;height:36px;margin-bottom:10px }
+.progress-bounce span { width:9px;height:9px;border-radius:3px;background:var(--accent);animation:p-bounce .6s ease-in-out infinite alternate }
+.progress-bounce span:nth-child(2) { animation-delay:.1s }
+.progress-bounce span:nth-child(3) { animation-delay:.2s }
+.progress-bounce span:nth-child(4) { animation-delay:.3s }
+.progress-bounce span:nth-child(5) { animation-delay:.4s }
+@keyframes p-bounce { 0%{transform:translateY(0) scale(1)} 100%{transform:translateY(-18px) scale(1.15);border-radius:50%} }
+.progress-text { font-size:.88rem;font-weight:600;color:var(--accent) }
+.progress-success .progress-bounce { display:none }
+.progress-success .progress-icon { font-size:2rem;animation:p-pop .4s cubic-bezier(.175,.885,.32,1.275) }
+.progress-success .progress-text { color:var(--success, #2e7d32) }
+@keyframes p-pop { 0%{transform:scale(0)} 100%{transform:scale(1)} }
+@media (prefers-reduced-motion:reduce) { .progress-bounce span { animation:none } }
 </style>
 
 <!-- AUTH SCREEN -->
@@ -2671,6 +2688,7 @@ async function prodBulkDelete() {
   if (withHistory.length) msg += '⚠️ ' + withHistory.length + ' מוצרים עם היסטוריה — יושבתו (לא פעיל) במקום נמחקים.\n';
   msg += '\nפעולה זו אינה הפיכה. להמשיך?';
   if (!confirm(msg)) return;
+  showProgress('מבצע פעולה...');
   for (const id of withoutHistory) {
     await sb('products?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
     products = products.filter(p => p.id !== id);
@@ -2682,6 +2700,7 @@ async function prodBulkDelete() {
   }
   _prodSelected.clear();
   renderProducts(); renderDashboard();
+  hideProgress(ids.length + ' מוצרים עודכנו');
 }
 
 function prodBulkChangeCategory() {
@@ -2714,6 +2733,7 @@ async function doBulkCategoryChange(ids) {
   const catName = getCat(catId)?.name || '';
   const subName = getSubcat(subcatId)?.name || '';
   if (!confirm('לשנות ' + ids.length + ' מוצרים לקטגוריה "' + catName + ' > ' + subName + '"?\n\nהשינוי ישפיע גם על הצגת האספקות והספירות.')) return;
+  showProgress('מבצע פעולה...');
   for (const id of ids) {
     await sb('products?id=eq.' + id, { method: 'PATCH', body: { category_id: catId, subcategory_id: subcatId }, prefer: 'return=minimal' });
     const idx = products.findIndex(p => p.id === id);
@@ -2722,6 +2742,7 @@ async function doBulkCategoryChange(ids) {
   _prodSelected.clear();
   closeModal('modal-bulk-edit');
   renderProducts(); renderDashboard();
+  hideProgress(ids.length + ' מוצרים עודכנו');
 }
 
 function prodBulkChangeSubcategory() {
@@ -2750,6 +2771,7 @@ async function doBulkSubcategoryChange(ids, catId) {
   if (!subcatId) { alert('נא לבחור תת-קטגוריה'); return; }
   const subName = getSubcat(subcatId)?.name || '';
   if (!confirm('לשנות ' + ids.length + ' מוצרים לתת-קטגוריה "' + subName + '"?\n\nהשינוי ישפיע גם על הצגת האספקות והספירות.')) return;
+  showProgress('מבצע פעולה...');
   for (const id of ids) {
     await sb('products?id=eq.' + id, { method: 'PATCH', body: { subcategory_id: subcatId }, prefer: 'return=minimal' });
     const idx = products.findIndex(p => p.id === id);
@@ -2758,6 +2780,7 @@ async function doBulkSubcategoryChange(ids, catId) {
   _prodSelected.clear();
   closeModal('modal-bulk-edit');
   renderProducts(); renderDashboard();
+  hideProgress(ids.length + ' מוצרים עודכנו');
 }
 
 function prodBulkChangeDetail() {
@@ -2805,6 +2828,7 @@ async function doBulkDetailChange(ids) {
   const val = document.getElementById('bulk-detail-val').value.trim();
   const action = val ? 'לשנות את "' + key + '" ל-"' + val + '"' : 'למחוק את "' + key + '"';
   if (!confirm(action + ' ב-' + ids.length + ' מוצרים?\n\nהשינוי ישפיע גם על הצגת האספקות והספירות.')) return;
+  showProgress('מבצע פעולה...');
   for (const id of ids) {
     const p = getProduct(id);
     const details = { ...(p?.details || {}) };
@@ -2817,6 +2841,7 @@ async function doBulkDetailChange(ids) {
   _prodSelected.clear();
   closeModal('modal-bulk-edit');
   renderProducts(); renderDashboard();
+  hideProgress(ids.length + ' מוצרים עודכנו');
 }
 
 // עדכון שדות דינמיים כשמשנים תת-קטגוריה
@@ -3219,11 +3244,13 @@ async function supBulkDelete() {
   const ids = supGetSelected();
   if (!ids.length) return;
   if (!confirm('למחוק ' + ids.length + ' אספקות נבחרות?')) return;
+  showProgress('מבצע פעולה...');
   for (const id of ids) {
     await sb('supply?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
   }
   supply = supply.filter(s => !ids.includes(s.id));
   renderSupply(); renderDashboard();
+  hideProgress(ids.length + ' אספקות נמחקו');
 }
 function _showSaveConfirmation(mode) {
   return new Promise(resolve => {
@@ -3264,13 +3291,14 @@ async function supBulkUpdateDate() {
   if (!ids.length) return;
   const newDate = await _showDatePickerOverlay(ids.length);
   if (!newDate) return;
+  showProgress('מבצע פעולה...');
   for (const id of ids) {
     await sb('supply?id=eq.' + id, { method: 'PATCH', body: { date: newDate }, prefer: 'return=minimal' });
     const idx = supply.findIndex(s => s.id === id);
     if (idx >= 0) supply[idx] = { ...supply[idx], date: newDate };
   }
   renderSupply(); renderDashboard();
-  showToast(ids.length + ' שורות עודכנו', 'success');
+  hideProgress(ids.length + ' שורות עודכנו');
 }
 async function supBulkUpdateSupplier() {
   const ids = supGetSelected();
@@ -3290,13 +3318,14 @@ async function supBulkUpdateSupplier() {
     document.getElementById('_sp-cancel').onclick = () => { overlay.remove(); resolve(undefined); };
   });
   if (result === undefined) return;
+  showProgress('מבצע פעולה...');
   for (const id of ids) {
     await sb('supply?id=eq.' + id, { method: 'PATCH', body: { supplier_id: result }, prefer: 'return=minimal' });
     const idx = supply.findIndex(s => s.id === id);
     if (idx >= 0) supply[idx] = { ...supply[idx], supplier_id: result };
   }
   renderSupply(); renderDashboard();
-  showToast(ids.length + ' שורות עודכנו', 'success');
+  hideProgress(ids.length + ' שורות עודכנו');
 }
 async function supBulkUpdateQty() {
   const ids = supGetSelected();
@@ -3304,12 +3333,14 @@ async function supBulkUpdateQty() {
   const val = prompt('הזן כמות חדשה עבור ' + ids.length + ' שורות:');
   const qty = parseFloat(val);
   if (isNaN(qty) || qty < 0) { alert('כמות לא תקינה'); return; }
+  showProgress('מבצע פעולה...');
   for (const id of ids) {
     await sb('supply?id=eq.' + id, { method: 'PATCH', body: { qty }, prefer: 'return=minimal' });
     const idx = supply.findIndex(s => s.id === id);
     if (idx >= 0) supply[idx] = { ...supply[idx], qty };
   }
   renderSupply(); renderDashboard();
+  hideProgress(ids.length + ' שורות עודכנו');
 }
 
 function _buildModalCatFilter(catSelId, subcatSelId, filterFn) {
@@ -3778,24 +3809,27 @@ async function cntBulkDelete() {
   const ids = cntGetSelected();
   if (!ids.length) return;
   if (!confirm('למחוק ' + ids.length + ' ספירות נבחרות?')) return;
+  showProgress('מבצע פעולה...');
   for (const id of ids) {
     await sb('counts?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' });
   }
   counts = counts.filter(c => !ids.includes(c.id));
   invalidateSubcatCache(); renderCounts(); renderDashboard();
+  hideProgress(ids.length + ' ספירות נמחקו');
 }
 async function cntBulkUpdateDate() {
   const ids = cntGetSelected();
   if (!ids.length) return;
   const newDate = await _showDatePickerOverlay(ids.length);
   if (!newDate) return;
+  showProgress('מבצע פעולה...');
   for (const id of ids) {
     await sb('counts?id=eq.' + id, { method: 'PATCH', body: { date: newDate }, prefer: 'return=minimal' });
     const idx = counts.findIndex(c => c.id === id);
     if (idx >= 0) counts[idx] = { ...counts[idx], date: newDate };
   }
   invalidateSubcatCache(); renderCounts(); renderDashboard();
-  showToast(ids.length + ' שורות עודכנו', 'success');
+  hideProgress(ids.length + ' שורות עודכנו');
 }
 async function cntBulkUpdateQty() {
   const ids = cntGetSelected();
@@ -3803,12 +3837,14 @@ async function cntBulkUpdateQty() {
   const val = prompt('הזן כמות חדשה עבור ' + ids.length + ' שורות:');
   const count = parseFloat(val);
   if (isNaN(count) || count < 0) { alert('כמות לא תקינה'); return; }
+  showProgress('מבצע פעולה...');
   for (const id of ids) {
     await sb('counts?id=eq.' + id, { method: 'PATCH', body: { count }, prefer: 'return=minimal' });
     const idx = counts.findIndex(c => c.id === id);
     if (idx >= 0) counts[idx] = { ...counts[idx], count };
   }
   invalidateSubcatCache(); renderCounts(); renderDashboard();
+  hideProgress(ids.length + ' שורות עודכנו');
 }
 
 // ── העברה בין ספירות לאספקות ──
@@ -3816,6 +3852,7 @@ async function cntBulkMoveToSupply() {
   const ids = cntGetSelected();
   if (!ids.length) return;
   if (!confirm('להעביר ' + ids.length + ' שורות מספירות לאספקות?\nהשורות ימחקו מהספירות ויווצרו כאספקות.')) return;
+  showProgress('מבצע פעולה...');
   let moved = 0;
   for (const id of ids) {
     const c = counts.find(x => x.id === id);
@@ -3832,12 +3869,13 @@ async function cntBulkMoveToSupply() {
     } catch(e) {}
   }
   invalidateSubcatCache(); renderCounts(); renderSupply(); renderDashboard();
-  showToast(moved + ' שורות הועברו לאספקות', 'success');
+  hideProgress(moved + ' שורות הועברו לאספקות');
 }
 async function supBulkMoveToCounts() {
   const ids = supGetSelected();
   if (!ids.length) return;
   if (!confirm('להעביר ' + ids.length + ' שורות מאספקות לספירות?\nהשורות ימחקו מהאספקות ויווצרו כספירות.')) return;
+  showProgress('מבצע פעולה...');
   let moved = 0;
   for (const id of ids) {
     const s = supply.find(x => x.id === id);
@@ -3854,7 +3892,7 @@ async function supBulkMoveToCounts() {
     } catch(e) {}
   }
   invalidateSubcatCache(); renderCounts(); renderSupply(); renderDashboard();
-  showToast(moved + ' שורות הועברו לספירות', 'success');
+  hideProgress(moved + ' שורות הועברו לספירות');
 }
 
 function openCountModal(id) {
@@ -6773,7 +6811,7 @@ function qtTogglePerRow(field) {
   qtRenderTable();
 }
 
-function openQuickTable(type) {
+function openQuickTable(type, skipDraftPrompt) {
   if (!userCanEdit()) { alert('אין לך הרשאה'); return; }
   document.getElementById('qt-type').value = type === 'supply' ? 'supply' : 'count';
   document.getElementById('qt-date').value = today();
@@ -6795,9 +6833,11 @@ function openQuickTable(type) {
     const fld = document.getElementById(f === 'cat' ? 'qt-cat' : f === 'subcat' ? 'qt-subcat' : f === 'supplier' ? 'qt-supplier' : 'qt-date');
     if (fld) fld.disabled = false;
   });
+  window._qtLoadedDraftId = null;
   qtRenderTable();
   qtUpdateDraftBadge();
   document.getElementById('modal-quick-table').classList.add('open');
+  if (skipDraftPrompt) return;
   // check for saved drafts
   try {
     const drafts = _qtGetDrafts();
@@ -7229,7 +7269,13 @@ function qtLoadDraft(draftId) {
   const drafts = _qtGetDrafts();
   const draft = drafts.find(d => d.id === draftId);
   if (!draft) { alert('טיוטה לא נמצאה'); return; }
-  if (_qtRows.some(r => r.name.trim()) && !confirm('יש נתונים בטבלה. לטעון את הטיוטה במקומם?')) return;
+  const isExternal = !!window._qtExternalDraftType;
+  if (isExternal) {
+    const type = draft.header?.type || window._qtExternalDraftType;
+    openQuickTable(type, true);
+    window._qtExternalDraftType = null;
+  }
+  if (!isExternal && _qtRows.some(r => r.name.trim()) && !confirm('יש נתונים בטבלה. לטעון את הטיוטה במקומם?')) return;
   if (draft.header) {
     if (draft.header.type) document.getElementById('qt-type').value = draft.header.type;
     if (draft.header.date) document.getElementById('qt-date').value = draft.header.date;
@@ -7252,6 +7298,7 @@ function qtLoadDraft(draftId) {
   _qtRows.forEach((row, i) => { if (row.name.trim()) qtRecheck(i); });
   qtRenderTable();
   closeModal('modal-qt-drafts');
+  window._qtLoadedDraftId = draftId;
 }
 
 function qtDeleteDraft(draftId) {
@@ -7454,6 +7501,7 @@ async function qtSaveAll() {
   const btn = document.getElementById('qt-save-all-btn');
   btn.disabled = true;
   btn.textContent = 'שומר...';
+  showProgress('מבצע פעולה...');
   try {
     const type = document.getElementById('qt-type').value;
     const ownerId = orgOwnerId();
@@ -7523,6 +7571,15 @@ async function qtSaveAll() {
       insertedCount++;
     }
     try { localStorage.removeItem('quickTableDraft'); } catch(e) {}
+    // delete loaded draft from drafts list
+    if (window._qtLoadedDraftId) {
+      try {
+        const drafts = _qtGetDrafts();
+        const dIdx = drafts.findIndex(d => d.id === window._qtLoadedDraftId);
+        if (dIdx >= 0) { drafts.splice(dIdx, 1); _qtSetDrafts(drafts); }
+      } catch(e) {}
+      window._qtLoadedDraftId = null;
+    }
     closeModal('modal-quick-table-preview');
     closeModal('modal-quick-table');
     _qtRows = [];
@@ -7535,14 +7592,67 @@ async function qtSaveAll() {
       if (Array.isArray(c)) { counts.length = 0; counts.push(...c); }
       renderCounts();
     }
-    alert('נשמר בהצלחה!\n' + insertedCount + ' רשומות ' + (type==='supply'?'אספקה':'ספירה') + ' נוספו' +
-      (createdCount ? '\n' + createdCount + ' מוצרים חדשים נוצרו' : ''));
+    qtUpdateDraftBadge();
+    const msg = insertedCount + ' רשומות ' + (type==='supply'?'אספקה':'ספירה') + ' נוספו' +
+      (createdCount ? ', ' + createdCount + ' מוצרים חדשים נוצרו' : '');
+    hideProgress('נשמר בהצלחה! ' + msg);
   } catch(err) {
+    hideProgress();
     alert('שגיאה בשמירה: ' + (err.message||err));
   } finally {
     btn.disabled = false;
     btn.textContent = 'שמור הכל';
   }
+}
+
+// ── Progress Overlay (bouncing boxes) ──
+function showProgress(text) {
+  let ov = document.getElementById('progress-overlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'progress-overlay';
+    ov.className = 'progress-overlay';
+    ov.innerHTML = '<div class="progress-box"><div class="progress-bounce"><span></span><span></span><span></span><span></span><span></span></div><div class="progress-icon" style="display:none"></div><div class="progress-text"></div></div>';
+    document.body.appendChild(ov);
+  }
+  ov.classList.remove('progress-success');
+  ov.querySelector('.progress-box').classList.remove('progress-success');
+  ov.querySelector('.progress-bounce').style.display = 'flex';
+  ov.querySelector('.progress-icon').style.display = 'none';
+  ov.querySelector('.progress-text').textContent = text || 'מבצע פעולה...';
+  ov.querySelector('.progress-text').style.color = '';
+  ov.style.display = 'flex';
+  requestAnimationFrame(() => ov.classList.add('visible'));
+}
+function hideProgress(successText) {
+  const ov = document.getElementById('progress-overlay');
+  if (!ov) return;
+  if (successText) {
+    ov.querySelector('.progress-box').classList.add('progress-success');
+    ov.querySelector('.progress-bounce').style.display = 'none';
+    const icon = ov.querySelector('.progress-icon');
+    icon.style.display = 'block';
+    icon.textContent = '✔';
+    const txt = ov.querySelector('.progress-text');
+    txt.textContent = successText;
+    txt.style.color = 'var(--success, #2e7d32)';
+    setTimeout(() => { ov.classList.remove('visible'); setTimeout(() => ov.style.display = 'none', 200); }, 1200);
+  } else {
+    ov.classList.remove('visible');
+    setTimeout(() => ov.style.display = 'none', 200);
+  }
+}
+
+// ── External drafts button ──
+function qtOpenDraftsExternal(type) {
+  const drafts = _qtGetDrafts();
+  if (!drafts.length) {
+    showToast('אין טיוטות שמורות', 'info');
+    return;
+  }
+  _qtRenderDraftsList(drafts);
+  document.getElementById('modal-qt-drafts').classList.add('open');
+  window._qtExternalDraftType = type;
 }
 
 // Theme init on page load
