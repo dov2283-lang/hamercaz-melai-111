@@ -312,6 +312,12 @@ td strong { font-size: .76rem; }
 .qt-row-matched { background:#e8f5e9; }
 .qt-row-new-confirmed { background:#fff3e0; }
 .qt-row-new-unconfirmed { background:#ffebee; }
+.qt-row-duplicate { outline:2px dashed #f59e0b; outline-offset:-2px; }
+.qt-perrow-toggle { font-size:.7rem; padding:2px 6px; border-radius:4px; border:1px solid var(--border); background:var(--surface); cursor:pointer; color:var(--fg3); margin-right:4px; vertical-align:middle; line-height:1; }
+.qt-perrow-toggle.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+.qt-header .form-group { position:relative; }
+.qt-unconfirmed-section { background:#fff3e0; border:1px solid #ffb74d; border-radius:var(--rs); padding:10px 14px; margin-bottom:10px; }
+.qt-unconfirmed-section b { color:#e65100; }
 .qt-footer { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-top:12px; padding-top:12px; border-top:1px solid var(--border); }
 .qt-summary { font-size:.78rem; font-weight:600; color:var(--fg2); }
 .qt-footer-btns { display:flex; gap:6px; flex-wrap:wrap; }
@@ -1011,10 +1017,10 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
     <div class="modal-title" style="margin-bottom:10px">📋 טבלה מהירה — הוספה מרובה</div>
     <div class="qt-header">
       <div class="form-group"><label>סוג פעולה *</label><select id="qt-type"><option value="count">ספירה</option><option value="supply">אספקה</option></select></div>
-      <div class="form-group"><label>תאריך *</label><input type="date" id="qt-date"></div>
-      <div class="form-group"><label>קטגוריה *</label><select id="qt-cat" onchange="qtCatChange()"><option value="">-- בחר --</option></select></div>
-      <div class="form-group"><label>תת-קטגוריה</label><select id="qt-subcat" onchange="qtSubcatChange()"><option value="">-- הכל --</option></select></div>
-      <div class="form-group"><label>ספק</label><select id="qt-supplier"><option value="">-- ללא --</option></select></div>
+      <div class="form-group"><label>תאריך * <button class="qt-perrow-toggle" id="qt-perrow-date" onclick="qtTogglePerRow('date')" title="העבר לשורות">↕</button></label><input type="date" id="qt-date"></div>
+      <div class="form-group"><label>קטגוריה * <button class="qt-perrow-toggle" id="qt-perrow-cat" onclick="qtTogglePerRow('cat')" title="העבר לשורות">↕</button></label><select id="qt-cat" onchange="qtCatChange()"><option value="">-- בחר --</option></select></div>
+      <div class="form-group"><label>תת-קטגוריה <button class="qt-perrow-toggle" id="qt-perrow-subcat" onclick="qtTogglePerRow('subcat')" title="העבר לשורות">↕</button></label><select id="qt-subcat" onchange="qtSubcatChange()"><option value="">-- הכל --</option></select></div>
+      <div class="form-group"><label>ספק <button class="qt-perrow-toggle" id="qt-perrow-supplier" onclick="qtTogglePerRow('supplier')" title="העבר לשורות">↕</button></label><select id="qt-supplier"><option value="">-- ללא --</option></select></div>
     </div>
     <div class="qt-wrap">
       <table>
@@ -1025,9 +1031,10 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
     <div class="qt-footer">
       <div class="qt-summary" id="qt-summary"></div>
       <div class="qt-footer-btns">
+        <button class="btn" onclick="qtConfirmAllNew()" id="qt-confirm-all-btn" style="font-size:.78rem;display:none">✅ אשר את כל החדשים</button>
         <button class="btn" onclick="qtPasteExcel()" style="font-size:.78rem">📋 הדבק מאקסל</button>
         <button class="btn" onclick="qtSaveDraft()" style="font-size:.78rem">💾 שמור טיוטה</button>
-        <button class="btn" onclick="qtOpenDrafts()" style="font-size:.78rem">📂 טיוטות</button>
+        <button class="btn" onclick="qtOpenDrafts()" id="qt-drafts-btn" style="font-size:.78rem">📂 טיוטות</button>
         <button class="btn" onclick="closeModal('modal-quick-table')" style="font-size:.78rem">ביטול</button>
         <button class="btn btn-primary" onclick="qtShowPreview()" style="font-size:.78rem">הצג נתונים לפני שמירה</button>
       </div>
@@ -1040,6 +1047,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
   <div class="modal qt-preview-modal">
     <div class="modal-title" style="margin-bottom:10px">תצוגה מקדימה — בדיקה לפני שמירה</div>
     <div id="qt-preview-summary" style="font-size:.84rem;margin-bottom:10px"></div>
+    <div id="qt-preview-unconfirmed"></div>
     <div id="qt-preview-new-products"></div>
     <div id="qt-preview-duplicates"></div>
     <div class="qt-preview-wrap">
@@ -6737,6 +6745,31 @@ function startInlineEdit(td, productId, field) {
 // ══════════════════════════════════════════
 let _qtRows = [];
 let _qtDetailTypes = [];
+let _qtPerRowFields = { cat: false, subcat: false, supplier: false, date: false };
+
+function _qtGetRowCatId(row) { return _qtPerRowFields.cat ? (row.catId || '') : document.getElementById('qt-cat').value; }
+function _qtGetRowSubcatId(row) { return _qtPerRowFields.subcat ? (row.subcatId || '') : document.getElementById('qt-subcat').value; }
+function _qtGetRowSupplierId(row) { return _qtPerRowFields.supplier ? (row.supplierId || '') : document.getElementById('qt-supplier').value; }
+function _qtGetRowDate(row) { return _qtPerRowFields.date ? (row.date || '') : document.getElementById('qt-date').value; }
+
+function qtTogglePerRow(field) {
+  _qtPerRowFields[field] = !_qtPerRowFields[field];
+  const btn = document.getElementById('qt-perrow-' + field);
+  if (btn) btn.classList.toggle('active', _qtPerRowFields[field]);
+  const fldId = field === 'cat' ? 'qt-cat' : field === 'subcat' ? 'qt-subcat' : field === 'supplier' ? 'qt-supplier' : 'qt-date';
+  const fld = document.getElementById(fldId);
+  if (fld) fld.disabled = _qtPerRowFields[field];
+  if (_qtPerRowFields[field]) {
+    const headerVal = fld ? fld.value : '';
+    _qtRows.forEach(r => {
+      if (field === 'cat' && !r.catId) r.catId = headerVal;
+      if (field === 'subcat' && !r.subcatId) r.subcatId = document.getElementById('qt-subcat').value;
+      if (field === 'supplier' && !r.supplierId) r.supplierId = headerVal;
+      if (field === 'date' && !r.date) r.date = headerVal;
+    });
+  }
+  qtRenderTable();
+}
 
 function openQuickTable(type) {
   if (!userCanEdit()) { alert('אין לך הרשאה'); return; }
@@ -6753,7 +6786,15 @@ function openQuickTable(type) {
     suppliers.map(s => '<option value="' + s.id + '">' + esc(s.name) + '</option>').join('');
   _qtRows = [];
   _qtDetailTypes = [];
+  _qtPerRowFields = { cat: false, subcat: false, supplier: false, date: false };
+  ['cat','subcat','supplier','date'].forEach(f => {
+    const btn = document.getElementById('qt-perrow-' + f);
+    if (btn) btn.classList.remove('active');
+    const fld = document.getElementById(f === 'cat' ? 'qt-cat' : f === 'subcat' ? 'qt-subcat' : f === 'supplier' ? 'qt-supplier' : 'qt-date');
+    if (fld) fld.disabled = false;
+  });
   qtRenderTable();
+  qtUpdateDraftBadge();
   document.getElementById('modal-quick-table').classList.add('open');
   // check for saved drafts
   try {
@@ -6791,44 +6832,81 @@ function qtGetDatalistOptions() {
 }
 
 function qtRenderTable() {
-  // ensure at least 3 empty rows
-  while (_qtRows.length < 3) _qtRows.push({ name:'', details:{}, qty:'', status:'', productId:'', newConfirmed:false });
+  while (_qtRows.length < 3) {
+    const nr = { name:'', details:{}, qty:'', status:'', productId:'', newConfirmed:false };
+    if (_qtPerRowFields.cat) nr.catId = document.getElementById('qt-cat').value;
+    if (_qtPerRowFields.subcat) nr.subcatId = document.getElementById('qt-subcat').value;
+    if (_qtPerRowFields.supplier) nr.supplierId = document.getElementById('qt-supplier').value;
+    if (_qtPerRowFields.date) nr.date = document.getElementById('qt-date').value;
+    _qtRows.push(nr);
+  }
   const dtCols = _qtDetailTypes;
-  // thead
+  const prf = _qtPerRowFields;
+  // thead — per-row columns between name and details
   let th = '<tr><th class="qt-row-num">#</th><th>מוצר</th>';
+  let colOffset = 1;
+  if (prf.cat) { th += '<th>קטגוריה</th>'; colOffset++; }
+  if (prf.subcat) { th += '<th>תת קטגוריה</th>'; colOffset++; }
+  if (prf.supplier) { th += '<th>ספק</th>'; colOffset++; }
+  if (prf.date) { th += '<th style="width:120px">תאריך</th>'; colOffset++; }
   dtCols.forEach(dt => { th += '<th>' + esc(dt.label) + '</th>'; });
   th += '<th style="width:65px">כמות</th><th class="qt-status">סטטוס</th><th class="qt-actions">פעולות</th></tr>';
   document.getElementById('qt-thead').innerHTML = th;
-  // datalist
   const dlOpts = qtGetDatalistOptions();
+  // build per-row select options once
+  const catOpts = categories.map(c => '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>').join('');
+  const supplierOpts = suppliers.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join('');
   // tbody
   let tb = '';
   _qtRows.forEach((row, i) => {
-    const rowClass = row.status === 'matched' ? 'qt-row-matched' :
+    const rowClass = (row.status === 'matched' ? 'qt-row-matched' :
       row.status === 'new-confirmed' ? 'qt-row-new-confirmed' :
-      row.status === 'new-unconfirmed' ? 'qt-row-new-unconfirmed' : '';
+      row.status === 'new-unconfirmed' ? 'qt-row-new-unconfirmed' : '') +
+      (row._duplicate ? ' qt-row-duplicate' : '');
     tb += '<tr class="' + rowClass + '" data-qt-row="' + i + '">';
     tb += '<td class="qt-row-num">' + (i+1) + '</td>';
     tb += '<td><input class="qt-prod-input" type="text" list="qt-dl-' + i + '" value="' + esc(row.name) + '" ' +
       'oninput="qtRowInput(' + i + ',this)" onblur="qtRowBlur(' + i + ',this)" ' +
       'onkeydown="qtCellKey(event,' + i + ',0)" data-col="0">' +
       '<datalist id="qt-dl-' + i + '">' + dlOpts + '</datalist></td>';
+    let col = 1;
+    if (prf.cat) {
+      const selCat = row.catId || '';
+      const subcatOptsForRow = subcategories.filter(s => s.category_id === selCat).map(s => '<option value="' + esc(s.id) + '"' + (s.id===row.subcatId?' selected':'') + '>' + esc(s.name) + '</option>').join('');
+      tb += '<td><select onchange="qtPerRowCatChange(' + i + ',this.value)" onkeydown="qtCellKey(event,' + i + ',' + col + ')" data-col="' + col + '"><option value="">—</option>' + catOpts.replace('value="' + esc(selCat) + '"', 'value="' + esc(selCat) + '" selected') + '</select></td>';
+      col++;
+    }
+    if (prf.subcat) {
+      const parentCat = prf.cat ? (row.catId || '') : document.getElementById('qt-cat').value;
+      const subcatOptsR = subcategories.filter(s => s.category_id === parentCat).map(s => '<option value="' + esc(s.id) + '"' + (s.id===(row.subcatId||'')?' selected':'') + '>' + esc(s.name) + '</option>').join('');
+      tb += '<td><select onchange="qtPerRowSubcatChange(' + i + ',this.value)" onkeydown="qtCellKey(event,' + i + ',' + col + ')" data-col="' + col + '"><option value="">—</option>' + subcatOptsR + '</select></td>';
+      col++;
+    }
+    if (prf.supplier) {
+      const selSup = row.supplierId || '';
+      tb += '<td><select onchange="_qtRows[' + i + '].supplierId=this.value" onkeydown="qtCellKey(event,' + i + ',' + col + ')" data-col="' + col + '"><option value="">—</option>' + supplierOpts.replace('value="' + esc(selSup) + '"', 'value="' + esc(selSup) + '" selected') + '</select></td>';
+      col++;
+    }
+    if (prf.date) {
+      const dateVal = row.date || '';
+      tb += '<td><input type="date" value="' + esc(dateVal) + '" onchange="_qtRows[' + i + '].date=this.value" onkeydown="qtCellKey(event,' + i + ',' + col + ')" data-col="' + col + '"></td>';
+      col++;
+    }
     dtCols.forEach((dt, di) => {
       const val = row.details[dt.label] !== undefined ? row.details[dt.label] : '';
       if (dt.allowedValues && dt.allowedValues.length) {
         const opts = dt.allowedValues.map(v => '<option value="' + esc(String(v)) + '"' + (String(v)===String(val)?' selected':'') + '>' + esc(String(v)) + '</option>').join('');
-        tb += '<td><select onchange="qtDetailChange(' + i + ',\'' + esc(dt.label) + '\',this.value)" onkeydown="qtCellKey(event,' + i + ',' + (di+1) + ')" data-col="' + (di+1) + '"><option value="">—</option>' + opts + '</select></td>';
+        tb += '<td><select onchange="qtDetailChange(' + i + ',\'' + esc(dt.label) + '\',this.value)" onkeydown="qtCellKey(event,' + i + ',' + col + ')" data-col="' + col + '"><option value="">—</option>' + opts + '</select></td>';
       } else {
         const inType = dt.inputType === 'number' ? 'number' : 'text';
         tb += '<td><input type="' + inType + '" value="' + esc(String(val)) + '" ' +
           'oninput="qtDetailChange(' + i + ',\'' + esc(dt.label) + '\',this.value)" ' +
-          'onkeydown="qtCellKey(event,' + i + ',' + (di+1) + ')" data-col="' + (di+1) + '"></td>';
+          'onkeydown="qtCellKey(event,' + i + ',' + col + ')" data-col="' + col + '"></td>';
       }
+      col++;
     });
-    const qtyCol = dtCols.length + 1;
     tb += '<td><input class="qt-qty-input" type="number" min="0" value="' + esc(String(row.qty)) + '" ' +
-      'oninput="qtQtyChange(' + i + ',this.value)" onkeydown="qtCellKey(event,' + i + ',' + qtyCol + ')" data-col="' + qtyCol + '"></td>';
-    // status
+      'oninput="qtQtyChange(' + i + ',this.value)" onkeydown="qtCellKey(event,' + i + ',' + col + ')" data-col="' + col + '"></td>';
     let statusHtml = '';
     if (row.status === 'matched') statusHtml = '<span style="color:var(--ok,#22c55e)">✅</span>';
     else if (row.status === 'new-confirmed') statusHtml = '<span style="color:#f59e0b;cursor:default" title="מוצר חדש — מאושר">⚠️ חדש</span>';
@@ -6838,7 +6916,37 @@ function qtRenderTable() {
     tb += '</tr>';
   });
   document.getElementById('qt-tbody').innerHTML = tb;
+  // duplicate detection
+  _qtDetectDuplicates();
   qtUpdateSummary();
+}
+
+function _qtDetectDuplicates() {
+  const seen = {};
+  _qtRows.forEach((r, i) => { r._duplicate = false; });
+  _qtRows.forEach((r, i) => {
+    if (!r.name.trim()) return;
+    const key = r.name.trim().toLowerCase() + '|' + JSON.stringify(r.details || {});
+    if (seen[key] !== undefined) {
+      r._duplicate = true;
+      _qtRows[seen[key]]._duplicate = true;
+      const tr1 = document.querySelector('#qt-tbody tr[data-qt-row="' + seen[key] + '"]');
+      const tr2 = document.querySelector('#qt-tbody tr[data-qt-row="' + i + '"]');
+      if (tr1) tr1.classList.add('qt-row-duplicate');
+      if (tr2) tr2.classList.add('qt-row-duplicate');
+    } else { seen[key] = i; }
+  });
+}
+
+function qtPerRowCatChange(i, val) {
+  _qtRows[i].catId = val;
+  _qtRows[i].subcatId = '';
+  qtRecheck(i);
+  qtRenderTable();
+}
+function qtPerRowSubcatChange(i, val) {
+  _qtRows[i].subcatId = val;
+  qtRecheck(i);
 }
 
 function qtRowInput(i, el) {
@@ -6848,9 +6956,13 @@ function qtRowInput(i, el) {
   _qtRows[i].newConfirmed = false;
   // auto-add row if typing in last row
   if (i === _qtRows.length - 1 && el.value.trim()) {
-    _qtRows.push({ name:'', details:{}, qty:'', status:'', productId:'', newConfirmed:false });
+    const nr = { name:'', details:{}, qty:'', status:'', productId:'', newConfirmed:false };
+    if (_qtPerRowFields.cat) nr.catId = _qtRows[i].catId || document.getElementById('qt-cat').value;
+    if (_qtPerRowFields.subcat) nr.subcatId = _qtRows[i].subcatId || document.getElementById('qt-subcat').value;
+    if (_qtPerRowFields.supplier) nr.supplierId = _qtRows[i].supplierId || document.getElementById('qt-supplier').value;
+    if (_qtPerRowFields.date) nr.date = _qtRows[i].date || document.getElementById('qt-date').value;
+    _qtRows.push(nr);
     qtRenderTable();
-    // restore focus
     const inputs = document.querySelectorAll('#qt-tbody tr[data-qt-row="' + i + '"] input[data-col="0"]');
     if (inputs.length) inputs[0].focus();
   }
@@ -6859,8 +6971,9 @@ function qtRowInput(i, el) {
 function qtRowBlur(i, el) {
   const name = el.value.trim();
   if (!name) { _qtRows[i].status = ''; qtUpdateRow(i); return; }
-  const catId = document.getElementById('qt-cat').value;
-  const subcatId = document.getElementById('qt-subcat').value;
+  const row = _qtRows[i];
+  const catId = _qtGetRowCatId(row);
+  const subcatId = _qtGetRowSubcatId(row);
   // find matching products
   let matched = products.filter(p => p.is_active !== false && p.name === name);
   if (catId) matched = matched.filter(p => p.category_id === catId);
@@ -6902,10 +7015,11 @@ function qtQtyChange(i, value) {
 }
 
 function qtRecheck(i) {
-  const name = _qtRows[i].name.trim();
-  if (!name) { _qtRows[i].status = ''; _qtRows[i].productId = ''; qtUpdateRow(i); return; }
-  const catId = document.getElementById('qt-cat').value;
-  const subcatId = document.getElementById('qt-subcat').value;
+  const row = _qtRows[i];
+  const name = row.name.trim();
+  if (!name) { row.status = ''; row.productId = ''; qtUpdateRow(i); return; }
+  const catId = _qtGetRowCatId(row);
+  const subcatId = _qtGetRowSubcatId(row);
   let matched = products.filter(p => p.is_active !== false && p.name === name);
   if (catId) matched = matched.filter(p => p.category_id === catId);
   if (subcatId) matched = matched.filter(p => p.subcategory_id === subcatId);
@@ -6966,7 +7080,8 @@ function qtDeleteRow(i) {
 
 function qtDuplicateRow(i) {
   const src = _qtRows[i];
-  const dup = { name:src.name, details:{...src.details}, qty:'', status:src.status, productId:src.productId, newConfirmed:src.newConfirmed };
+  const dup = { name:src.name, details:{...src.details}, qty:src.qty, status:src.status, productId:src.productId, newConfirmed:src.newConfirmed,
+    catId:src.catId, subcatId:src.subcatId, supplierId:src.supplierId, date:src.date };
   _qtRows.splice(i+1, 0, dup);
   qtRenderTable();
 }
@@ -6975,15 +7090,26 @@ function qtUpdateSummary() {
   const filled = _qtRows.filter(r => r.name.trim() && r.qty);
   const totalQty = filled.reduce((s,r) => s + (parseFloat(r.qty)||0), 0);
   const newProds = _qtRows.filter(r => r.status === 'new-confirmed' || r.status === 'new-unconfirmed').length;
+  const unconfirmed = _qtRows.filter(r => r.status === 'new-unconfirmed').length;
   const incomplete = _qtRows.filter(r => r.name.trim() && !r.qty).length;
   document.getElementById('qt-summary').textContent =
     filled.length + ' שורות | ' + totalQty + ' יחידות | ' + newProds + ' מוצרים חדשים | ' + incomplete + ' חסרות כמות';
+  const confirmBtn = document.getElementById('qt-confirm-all-btn');
+  if (confirmBtn) confirmBtn.style.display = unconfirmed > 0 ? '' : 'none';
+}
+
+function qtConfirmAllNew() {
+  const unconfirmed = _qtRows.filter(r => r.status === 'new-unconfirmed');
+  if (!unconfirmed.length) return;
+  unconfirmed.forEach(r => { r.status = 'new-confirmed'; r.newConfirmed = true; });
+  qtRenderTable();
 }
 
 function qtCellKey(e, rowIdx, colIdx) {
   if (e.key === 'Tab' || e.key === 'Enter') {
     e.preventDefault();
-    const maxCol = _qtDetailTypes.length + 1; // last = qty
+    const perRowCount = ['cat','subcat','supplier','date'].filter(f => _qtPerRowFields[f]).length;
+    const maxCol = perRowCount + _qtDetailTypes.length + 1; // per-row + details + qty
     let nextRow = rowIdx, nextCol = colIdx;
     if (e.shiftKey) {
       nextCol--;
@@ -7034,10 +7160,23 @@ function qtSaveDraft() {
     if (!rows.length) { alert('אין נתונים לשמירה'); return; }
     const drafts = _qtGetDrafts();
     const name = _qtDraftName(header);
-    drafts.push({ id: Date.now(), name, header, rows, timestamp: Date.now() });
+    drafts.push({ id: Date.now(), name, header, rows, timestamp: Date.now(), perRowFields: {..._qtPerRowFields} });
     _qtSetDrafts(drafts);
+    qtUpdateDraftBadge();
     alert('טיוטה נשמרה: "' + name + '" (' + rows.length + ' שורות)');
   } catch(e) { alert('שגיאה בשמירת טיוטה'); }
+}
+
+function qtUpdateDraftBadge() {
+  const btn = document.getElementById('qt-drafts-btn');
+  if (!btn) return;
+  const count = _qtGetDrafts().length;
+  let badge = btn.querySelector('.qt-badge');
+  if (count > 0) {
+    if (!badge) { badge = document.createElement('span'); badge.className = 'qt-badge'; btn.style.position = 'relative'; btn.appendChild(badge); }
+    badge.textContent = count;
+    badge.style.cssText = 'position:absolute;top:-6px;left:-6px;background:#e53e3e;color:#fff;border-radius:50%;min-width:18px;height:18px;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 4px;';
+  } else if (badge) { badge.remove(); }
 }
 
 function qtOpenDrafts() {
@@ -7068,10 +7207,14 @@ function _qtRenderDraftsList(drafts) {
     const dateStr = date.toLocaleDateString('he-IL') + ' ' + date.toLocaleTimeString('he-IL', {hour:'2-digit', minute:'2-digit'});
     const typeName = d.header && d.header.type === 'supply' ? 'אספקה' : 'ספירה';
     const rowCount = d.rows ? d.rows.length : 0;
+    const preview = (d.rows || []).filter(r=>r.name&&r.name.trim()).slice(0,3).map(r=>esc(r.name.trim())).join(', ');
+    const moreCount = Math.max(0, (d.rows||[]).filter(r=>r.name&&r.name.trim()).length - 3);
+    const previewText = preview + (moreCount > 0 ? ' (+' + moreCount + ')' : '');
     return '<div class="qt-draft-card" onclick="qtLoadDraft(' + d.id + ')">' +
       '<div class="qt-draft-info">' +
         '<div class="qt-draft-name">' + esc(d.name || 'טיוטה') + '</div>' +
         '<div class="qt-draft-meta">' + esc(typeName) + ' | ' + rowCount + ' שורות | ' + esc(dateStr) + '</div>' +
+        (previewText ? '<div class="qt-draft-meta" style="color:#718096;font-size:0.75rem;margin-top:2px;">' + previewText + '</div>' : '') +
       '</div>' +
       '<div class="qt-draft-actions" onclick="event.stopPropagation()">' +
         '<button onclick="qtDeleteDraft(' + d.id + ')" title="מחק">🗑️</button>' +
@@ -7096,6 +7239,13 @@ function qtLoadDraft(draftId) {
     if (draft.header.supplierId) document.getElementById('qt-supplier').value = draft.header.supplierId;
     qtSubcatChange();
   }
+  if (draft.perRowFields) {
+    _qtPerRowFields = {...draft.perRowFields};
+    ['cat','subcat','supplier','date'].forEach(f => {
+      const btn = document.getElementById('qt-perrow-' + f);
+      if (btn) btn.classList.toggle('active', !!_qtPerRowFields[f]);
+    });
+  }
   _qtRows = draft.rows || [];
   _qtRows.forEach((row, i) => { if (row.name.trim()) qtRecheck(i); });
   qtRenderTable();
@@ -7111,6 +7261,7 @@ function qtDeleteDraft(draftId) {
   drafts.splice(idx, 1);
   _qtSetDrafts(drafts);
   _qtRenderDraftsList(drafts);
+  qtUpdateDraftBadge();
 }
 
 function qtClearAllDrafts() {
@@ -7119,6 +7270,7 @@ function qtClearAllDrafts() {
   if (!confirm('למחוק את כל ' + drafts.length + ' הטיוטות?')) return;
   _qtSetDrafts([]);
   _qtRenderDraftsList([]);
+  qtUpdateDraftBadge();
 }
 
 // Excel paste
@@ -7152,7 +7304,12 @@ function qtProcessPaste() {
     const details = {};
     detailMap.forEach(dm => { if (cols[dm.idx]) details[dm.label] = cols[dm.idx].trim(); });
     const qty = qtyIdx >= 0 ? (cols[qtyIdx] || '').trim() : '';
-    newRows.push({ name, details, qty, status:'', productId:'', newConfirmed:false });
+    const newRow = { name, details, qty, status:'', productId:'', newConfirmed:false };
+    if (_qtPerRowFields.cat) newRow.catId = document.getElementById('qt-cat').value;
+    if (_qtPerRowFields.subcat) newRow.subcatId = document.getElementById('qt-subcat').value;
+    if (_qtPerRowFields.supplier) newRow.supplierId = document.getElementById('qt-supplier').value;
+    if (_qtPerRowFields.date) newRow.date = document.getElementById('qt-date').value;
+    newRows.push(newRow);
   }
   if (!newRows.length) { alert('לא נמצאו שורות תקינות'); return; }
   // append to existing (remove trailing empty rows first)
@@ -7168,32 +7325,57 @@ function qtProcessPaste() {
 // Preview
 function qtShowPreview() {
   const type = document.getElementById('qt-type').value;
-  const date = document.getElementById('qt-date').value;
-  const catId = document.getElementById('qt-cat').value;
-  if (!date) { alert('נא לבחור תאריך'); return; }
-  if (!catId) { alert('נא לבחור קטגוריה'); return; }
+  const headerDate = document.getElementById('qt-date').value;
+  const headerCatId = document.getElementById('qt-cat').value;
+  // validation: each row must have date+cat (from header or per-row)
+  if (!_qtPerRowFields.date && !headerDate) { alert('נא לבחור תאריך'); return; }
+  if (!_qtPerRowFields.cat && !headerCatId) { alert('נא לבחור קטגוריה'); return; }
   const validRows = _qtRows.filter(r => r.name.trim() && r.qty && parseFloat(r.qty) > 0);
   if (!validRows.length) { alert('אין שורות תקינות להצגה (נדרש שם מוצר + כמות)'); return; }
-  const unconfirmed = validRows.filter(r => r.status === 'new-unconfirmed');
-  if (unconfirmed.length) {
-    alert('יש ' + unconfirmed.length + ' מוצרים חדשים שלא אושרו. יש לאשר אותם לפני שמירה.');
-    return;
+  // check per-row validations
+  if (_qtPerRowFields.date) {
+    const noDate = validRows.filter(r => !_qtGetRowDate(r));
+    if (noDate.length) { alert('שורות ' + noDate.map((r,i) => _qtRows.indexOf(r)+1).join(', ') + ' חסרות תאריך'); return; }
   }
-  // sort by name then details
+  if (_qtPerRowFields.cat) {
+    const noCat = validRows.filter(r => !_qtGetRowCatId(r));
+    if (noCat.length) { alert('שורות ' + noCat.map((r,i) => _qtRows.indexOf(r)+1).join(', ') + ' חסרות קטגוריה'); return; }
+  }
+  const unconfirmed = validRows.filter(r => r.status === 'new-unconfirmed');
   const sorted = [...validRows].sort((a,b) => {
     if (a.name !== b.name) return a.name.localeCompare(b.name, 'he');
     return JSON.stringify(a.details).localeCompare(JSON.stringify(b.details));
   });
   const totalQty = sorted.reduce((s,r) => s + (parseFloat(r.qty)||0), 0);
   const typeName = type === 'supply' ? 'אספקה' : 'ספירה';
-  const catName = getCat(catId)?.name || '';
-  const subcatId = document.getElementById('qt-subcat').value;
-  const subcatName = subcatId ? (getSubcat(subcatId)?.name || '') : '';
-  document.getElementById('qt-preview-summary').innerHTML =
-    '<b>' + typeName + '</b> | תאריך: <b>' + esc(date) + '</b> | קטגוריה: <b>' + esc(catName) +
-    (subcatName ? ' / ' + esc(subcatName) : '') + '</b><br>' +
+  // summary — show per-row info if active
+  let summaryParts = ['<b>' + typeName + '</b>'];
+  if (!_qtPerRowFields.date) summaryParts.push('תאריך: <b>' + esc(headerDate) + '</b>');
+  if (!_qtPerRowFields.cat) {
+    const catName = getCat(headerCatId)?.name || '';
+    const subcatId = document.getElementById('qt-subcat').value;
+    const subcatName = subcatId ? (getSubcat(subcatId)?.name || '') : '';
+    summaryParts.push('קטגוריה: <b>' + esc(catName) + (subcatName ? ' / ' + esc(subcatName) : '') + '</b>');
+  }
+  document.getElementById('qt-preview-summary').innerHTML = summaryParts.join(' | ') + '<br>' +
     'סה"כ: <b>' + sorted.length + '</b> שורות | <b>' + totalQty + '</b> יחידות';
-  // new products section
+  // unconfirmed products section
+  const unconfContainer = document.getElementById('qt-preview-unconfirmed');
+  if (unconfirmed.length) {
+    const uniqueUnconf = [...new Set(unconfirmed.map(r => r.name))];
+    unconfContainer.innerHTML = '<div class="qt-unconfirmed-section"><b>⚠️ מוצרים חדשים שטרם אושרו (' + uniqueUnconf.length + '):</b>' +
+      '<div style="margin:6px 0">' + uniqueUnconf.map(n =>
+        '<div style="display:flex;align-items:center;gap:8px;margin:3px 0;font-size:.85rem">' +
+        '<span>' + esc(n) + '</span>' +
+        '<button onclick="qtPreviewConfirmNew(\'' + esc(n).replace(/'/g,"\\'") + '\')" style="padding:2px 10px;font-size:.78rem;background:#38a169;color:#fff;border:none;border-radius:4px;cursor:pointer">אשר</button>' +
+        '</div>'
+      ).join('') + '</div>' +
+      '<button onclick="qtPreviewConfirmAll()" style="padding:4px 14px;font-size:.82rem;background:#2b6cb0;color:#fff;border:none;border-radius:6px;cursor:pointer;margin-top:4px">✅ אשר את כולם</button>' +
+      '</div>';
+  } else {
+    unconfContainer.innerHTML = '';
+  }
+  // new confirmed products section
   const newProds = sorted.filter(r => r.status === 'new-confirmed');
   const npContainer = document.getElementById('qt-preview-new-products');
   if (newProds.length) {
@@ -7201,42 +7383,68 @@ function qtShowPreview() {
     npContainer.innerHTML = '<div class="qt-new-products"><b>מוצרים חדשים שיתווספו למערכת (' + uniqueNew.length + '):</b><br>' +
       uniqueNew.map(n => '<label style="display:block;margin:4px 0;font-size:.82rem"><input type="checkbox" checked data-qt-newprod="' + esc(n) + '"> ' + esc(n) + '</label>').join('') +
       '</div>';
-  } else {
-    npContainer.innerHTML = '';
-  }
-  // duplicates check
+  } else { npContainer.innerHTML = ''; }
+  // duplicates check — with row numbers
   const dupContainer = document.getElementById('qt-preview-duplicates');
   const seen = {};
-  const dups = [];
-  sorted.forEach(r => {
+  const dupInfo = [];
+  sorted.forEach((r, idx) => {
     const key = r.name + '|' + JSON.stringify(r.details);
-    seen[key] = (seen[key]||0) + 1;
-    if (seen[key] === 2) dups.push(r.name + ' (' + Object.values(r.details).join(', ') + ')');
+    if (!seen[key]) { seen[key] = [idx+1]; }
+    else { seen[key].push(idx+1); }
   });
-  if (dups.length) {
-    dupContainer.innerHTML = '<div class="qt-dup-warn">⚠️ <b>שורות כפולות:</b> ' + dups.map(d => esc(d)).join(' | ') + '</div>';
-  } else {
-    dupContainer.innerHTML = '';
-  }
-  // table
+  Object.entries(seen).forEach(([key, rows]) => {
+    if (rows.length > 1) {
+      const name = key.split('|')[0];
+      dupInfo.push(esc(name) + ' (שורות ' + rows.join(', ') + ')');
+    }
+  });
+  if (dupInfo.length) {
+    dupContainer.innerHTML = '<div class="qt-dup-warn">⚠️ <b>שורות כפולות:</b> ' + dupInfo.join(' | ') + '</div>';
+  } else { dupContainer.innerHTML = ''; }
+  // table — add per-row columns
   let th = '<tr><th>#</th><th>מוצר</th>';
+  if (_qtPerRowFields.cat) th += '<th>קטגוריה</th>';
+  if (_qtPerRowFields.subcat) th += '<th>תת קטגוריה</th>';
+  if (_qtPerRowFields.supplier) th += '<th>ספק</th>';
+  if (_qtPerRowFields.date) th += '<th>תאריך</th>';
   _qtDetailTypes.forEach(dt => { th += '<th>' + esc(dt.label) + '</th>'; });
   th += '<th>כמות</th><th>סטטוס</th></tr>';
   document.getElementById('qt-preview-thead').innerHTML = th;
   let tb = '';
   sorted.forEach((row, i) => {
-    const cls = row.status === 'matched' ? 'qt-row-matched' : 'qt-row-new-confirmed';
+    const cls = row.status === 'matched' ? 'qt-row-matched' : row.status === 'new-confirmed' ? 'qt-row-new-confirmed' : 'qt-row-new-unconfirmed';
     tb += '<tr class="' + cls + '"><td style="text-align:center;color:var(--fg3)">' + (i+1) + '</td>';
     tb += '<td>' + esc(row.name) + '</td>';
+    if (_qtPerRowFields.cat) tb += '<td>' + esc(getCat(row.catId)?.name || '') + '</td>';
+    if (_qtPerRowFields.subcat) tb += '<td>' + esc(getSubcat(row.subcatId)?.name || '') + '</td>';
+    if (_qtPerRowFields.supplier) tb += '<td>' + esc(getVendor(row.supplierId)?.name || '') + '</td>';
+    if (_qtPerRowFields.date) tb += '<td>' + esc(row.date || '') + '</td>';
     _qtDetailTypes.forEach(dt => {
       tb += '<td>' + esc(row.details[dt.label] || '') + '</td>';
     });
     tb += '<td style="text-align:center;font-weight:700">' + esc(String(row.qty)) + '</td>';
-    tb += '<td style="text-align:center">' + (row.status === 'matched' ? '✅ קיים' : '⚠️ חדש') + '</td>';
+    const statText = row.status === 'matched' ? '✅ קיים' : row.status === 'new-confirmed' ? '⚠️ חדש' : '❓ לא מאושר';
+    tb += '<td style="text-align:center">' + statText + '</td>';
     tb += '</tr>';
   });
   document.getElementById('qt-preview-tbody').innerHTML = tb;
+  // disable save button if unconfirmed exist
+  const saveBtn = document.getElementById('qt-save-all-btn');
+  if (saveBtn) saveBtn.disabled = unconfirmed.length > 0;
   document.getElementById('modal-quick-table-preview').classList.add('open');
+}
+
+function qtPreviewConfirmNew(name) {
+  _qtRows.forEach(r => { if (r.name.trim() === name && r.status === 'new-unconfirmed') { r.status = 'new-confirmed'; r.newConfirmed = true; } });
+  qtRenderTable();
+  qtShowPreview();
+}
+
+function qtPreviewConfirmAll() {
+  _qtRows.forEach(r => { if (r.status === 'new-unconfirmed') { r.status = 'new-confirmed'; r.newConfirmed = true; } });
+  qtRenderTable();
+  qtShowPreview();
 }
 
 // Save all
@@ -7246,29 +7454,26 @@ async function qtSaveAll() {
   btn.textContent = 'שומר...';
   try {
     const type = document.getElementById('qt-type').value;
-    const date = document.getElementById('qt-date').value;
-    const catId = document.getElementById('qt-cat').value;
-    const subcatId = document.getElementById('qt-subcat').value;
-    const supplierId = document.getElementById('qt-supplier').value;
     const ownerId = orgOwnerId();
     const validRows = _qtRows.filter(r => r.name.trim() && r.qty && parseFloat(r.qty) > 0);
     // 1. Create new products
     const newProdsToCreate = validRows.filter(r => r.status === 'new-confirmed');
-    // check which are unchecked in preview
     const uncheckedNames = new Set();
     document.querySelectorAll('[data-qt-newprod]').forEach(cb => {
       if (!cb.checked) uncheckedNames.add(cb.getAttribute('data-qt-newprod'));
     });
     let createdCount = 0;
-    const newProdMap = new Map(); // name+details → product_id
+    const newProdMap = new Map();
     for (const row of newProdsToCreate) {
       if (uncheckedNames.has(row.name)) continue;
       const detailsObj = {};
       Object.entries(row.details).forEach(([k,v]) => { if (v !== '' && v != null) detailsObj[k] = v; });
-      const mapKey = row.name + '|' + JSON.stringify(detailsObj);
+      const rCatId = _qtGetRowCatId(row);
+      const rSubcatId = _qtGetRowSubcatId(row);
+      const mapKey = row.name + '|' + rCatId + '|' + rSubcatId + '|' + JSON.stringify(detailsObj);
       if (newProdMap.has(mapKey)) { row.productId = newProdMap.get(mapKey); continue; }
-      const body = { name: row.name, owner_id: ownerId, category_id: catId, is_active: true };
-      if (subcatId) body.subcategory_id = subcatId;
+      const body = { name: row.name, owner_id: ownerId, category_id: rCatId, is_active: true };
+      if (rSubcatId) body.subcategory_id = rSubcatId;
       if (Object.keys(detailsObj).length) body.details = detailsObj;
       const newProdArr = await sb('products', { method:'POST', body, prefer:'return=representation' });
       const newProd = Array.isArray(newProdArr) ? newProdArr[0] : newProdArr;
@@ -7279,16 +7484,17 @@ async function qtSaveAll() {
         createdCount++;
       }
     }
-    // 2. For matched rows that need detail matching, find exact product_id
+    // 2. For matched rows that need detail matching
     for (const row of validRows) {
       if (row.productId) continue;
       if (uncheckedNames.has(row.name)) continue;
-      // try to find product
       const detailsObj = {};
       Object.entries(row.details).forEach(([k,v]) => { if (v !== '' && v != null) detailsObj[k] = v; });
+      const rCatId = _qtGetRowCatId(row);
+      const rSubcatId = _qtGetRowSubcatId(row);
       let matched = products.filter(p => p.is_active !== false && p.name === row.name);
-      if (catId) matched = matched.filter(p => p.category_id === catId);
-      if (subcatId) matched = matched.filter(p => p.subcategory_id === subcatId);
+      if (rCatId) matched = matched.filter(p => p.category_id === rCatId);
+      if (rSubcatId) matched = matched.filter(p => p.subcategory_id === rSubcatId);
       const filledKeys = Object.keys(detailsObj);
       if (filledKeys.length) {
         const exact = matched.find(p => p.details && filledKeys.every(k => String(p.details[k]||'') === String(detailsObj[k])));
@@ -7297,27 +7503,27 @@ async function qtSaveAll() {
         row.productId = matched[0].id;
       }
     }
-    // 3. Insert records
+    // 3. Insert records — use per-row date/supplier
     let insertedCount = 0;
     for (const row of validRows) {
       if (!row.productId) continue;
       const qty = parseFloat(row.qty);
       if (!qty || qty <= 0) continue;
+      const rowDate = _qtGetRowDate(row);
       if (type === 'count') {
-        await sb('counts', { method:'POST', body:{ owner_id:ownerId, product_id:row.productId, date, count:qty } });
+        await sb('counts', { method:'POST', body:{ owner_id:ownerId, product_id:row.productId, date:rowDate, count:qty } });
       } else {
-        const supBody = { owner_id:ownerId, product_id:row.productId, date, qty };
-        if (supplierId) supBody.supplier_id = supplierId;
+        const rowSupplierId = _qtGetRowSupplierId(row);
+        const supBody = { owner_id:ownerId, product_id:row.productId, date:rowDate, qty };
+        if (rowSupplierId) supBody.supplier_id = rowSupplierId;
         await sb('supply', { method:'POST', body:supBody });
       }
       insertedCount++;
     }
-    // cleanup drafts
     try { localStorage.removeItem('quickTableDraft'); } catch(e) {}
     closeModal('modal-quick-table-preview');
     closeModal('modal-quick-table');
     _qtRows = [];
-    // refresh
     if (type === 'supply') {
       const s = await sb('supply?owner_id=eq.' + ownerId + '&order=date.desc,created_at.desc&limit=5000');
       if (Array.isArray(s)) { supply.length = 0; supply.push(...s); }
