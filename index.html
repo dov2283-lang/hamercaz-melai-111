@@ -2550,22 +2550,26 @@ function renderProducts() {
     const allMidas = [...new Set(products.map(p=>String(getProductMida(p)||'')).filter(Boolean))].sort((a,b)=>Number(a)-Number(b));
     midaSel.innerHTML = '<option value="">כל המידות</option>' + allMidas.map(m=>'<option value="'+esc(m)+'"'+(m===curMida?' selected':'')+'>'+esc(m)+'</option>').join('');
   }
-  const prodSupSel = document.getElementById('prod-supplier-filter');
-  if (prodSupSel) {
-    const curSup = prodSupSel.value;
-    prodSupSel.innerHTML = '<option value="">כל הספקים</option>' + suppliers.map(s => '<option value="' + s.id + '"' + (s.id===curSup?' selected':'') + '>' + esc(s.name) + '</option>').join('');
-  }
-  let list = products.filter(p => {
+  // filter without supplier first, to populate supplier dropdown dynamically
+  const preFiltered = products.filter(p => {
     if (catF && p.category_id !== catF) return false;
     if (subcatF && p.subcategory_id !== subcatF) return false;
     if (sugF && (p.details?.['סוג']||'') !== sugF) return false;
     if (midaF && String(getProductMida(p)) !== midaF) return false;
-    if (supplierF && p.supplier_id !== supplierF) return false;
     if (statusF === 'active' && p.is_active === false) return false;
     if (statusF === 'inactive' && p.is_active !== false) return false;
     if (q && !(p.name||'').toLowerCase().includes(q) && !(p.barcode||'').toLowerCase().includes(q) && !String(getProductMida(p)).includes(q)) return false;
     return true;
   });
+  const prodSupSel = document.getElementById('prod-supplier-filter');
+  if (prodSupSel) {
+    const curSup = prodSupSel.value;
+    const relevantSupIds = [...new Set(preFiltered.map(p => p.supplier_id).filter(Boolean))];
+    const relevantSups = suppliers.filter(s => relevantSupIds.includes(s.id)).sort((a,b) => a.name.localeCompare(b.name));
+    prodSupSel.innerHTML = '<option value="">כל הספקים</option>' + relevantSups.map(s => '<option value="' + s.id + '"' + (s.id===curSup?' selected':'') + '>' + esc(s.name) + '</option>').join('');
+    if (curSup && !relevantSupIds.includes(curSup)) prodSupSel.value = '';
+  }
+  let list = supplierF ? preFiltered.filter(p => p.supplier_id === supplierF) : preFiltered;
   const canEdit = userCanEdit();
   const detailKeys = _extractDetailKeys(list, p => p.details);
   const columns = _buildColumns('prod', _prodFixedCols(), detailKeys);
@@ -4110,8 +4114,20 @@ function rpSupplierChanged() {
 function _rpPopulateSupplierFilter() {
   const sel = document.getElementById('rp-supplier-filter');
   if (!sel) return;
+  const catF = document.getElementById('rp-cat')?.value||'';
+  const subcatF = document.getElementById('rp-subcat')?.value||'';
+  const sugF = document.getElementById('rp-sug-filter')?.value||'';
+  const matchProds = products.filter(p =>
+    (!catF || p.category_id === catF) &&
+    (!subcatF || p.subcategory_id === subcatF) &&
+    (!sugF || (p.details?.['סוג']||'') === sugF)
+  );
+  const prodIds = new Set(matchProds.map(p => p.id));
+  const relevantSupIds = [...new Set(supply.filter(s => prodIds.has(s.product_id)).map(s => s.supplier_id).filter(Boolean))];
+  const relevantSups = suppliers.filter(s => relevantSupIds.includes(s.id)).sort((a,b) => a.name.localeCompare(b.name));
   const cur = sel.value;
-  sel.innerHTML = '<option value="">כל הספקים</option>' + suppliers.map(s => '<option value="' + s.id + '"' + (s.id===cur?' selected':'') + '>' + esc(s.name) + '</option>').join('');
+  sel.innerHTML = '<option value="">כל הספקים</option>' + relevantSups.map(s => '<option value="' + s.id + '"' + (s.id===cur?' selected':'') + '>' + esc(s.name) + '</option>').join('');
+  if (cur && !relevantSupIds.includes(cur)) sel.value = '';
 }
 
 function rpGetCountDates(catF, subcatF, sugF) {
