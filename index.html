@@ -186,6 +186,36 @@ th .col-gear-btn:hover { background:var(--accent);color:#fff;transform:rotate(45
 .sort-info-bar .sort-chip .sort-chip-remove:hover { opacity:1; }
 .sort-clear-btn { cursor:pointer;background:var(--err-lt);color:var(--err);border:1px solid color-mix(in srgb, var(--err) 25%, transparent);border-radius:var(--rs);padding:2px 10px;font-size:.72rem;font-weight:700;transition:all .15s;font-family:inherit; }
 .sort-clear-btn:hover { background:var(--err);color:#fff; }
+
+/* ── Column Filters ── */
+.col-filter-icon { cursor:pointer;font-size:.6rem;margin-right:4px;opacity:.4;transition:all .15s;vertical-align:middle; }
+th:hover .col-filter-icon { opacity:.7 }
+.col-filter-icon.active { opacity:1;color:var(--accent);font-size:.65rem; }
+.col-filter-dropdown { position:fixed;z-index:10001;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-lg),var(--glow);min-width:200px;max-width:280px;padding:0;overflow:hidden;animation:cfDrop .15s ease-out; }
+@keyframes cfDrop { 0%{opacity:0;transform:translateY(-6px)} 100%{opacity:1;transform:translateY(0)} }
+.cf-search { width:100%;padding:7px 10px;border:none;border-bottom:1px solid var(--border);font-family:inherit;font-size:.76rem;background:var(--surface);color:var(--fg);outline:none;box-sizing:border-box; }
+.cf-search::placeholder { color:var(--fg3); }
+.cf-actions { display:flex;gap:4px;padding:4px 8px;border-bottom:1px solid var(--border);background:var(--surface2); }
+.cf-actions button { flex:1;padding:3px 0;font-size:.68rem;font-weight:600;font-family:inherit;border:1px solid var(--border);border-radius:var(--rs);cursor:pointer;background:var(--surface);color:var(--fg2);transition:all .15s; }
+.cf-actions button:hover { background:var(--accent-lt);color:var(--accent);border-color:var(--accent); }
+.cf-list { max-height:200px;overflow-y:auto;padding:4px 0; }
+.cf-item { display:flex;align-items:center;gap:6px;padding:3px 10px;font-size:.74rem;cursor:pointer;transition:background .1s; }
+.cf-item:hover { background:var(--surface2); }
+.cf-item input[type="checkbox"] { width:13px;height:13px;margin:0;flex-shrink:0; }
+.cf-item-label { flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.cf-item-count { font-size:.62rem;color:var(--fg3);flex-shrink:0; }
+.cf-apply { display:flex;padding:6px 8px;border-top:1px solid var(--border);background:var(--surface2); }
+.cf-apply button { flex:1;padding:5px 0;font-size:.74rem;font-weight:700;font-family:inherit;border:none;border-radius:var(--rs);cursor:pointer;background:var(--accent);color:#fff;transition:all .15s; }
+.cf-apply button:hover { filter:brightness(1.1); }
+.cf-backdrop { position:fixed;inset:0;z-index:10000; }
+
+.filter-info-bar { background:color-mix(in srgb, var(--accent) 8%, var(--surface));padding:5px 14px;font-size:.74rem;color:var(--accent);border-bottom:1.5px solid color-mix(in srgb, var(--accent) 15%, transparent);display:flex;align-items:center;flex-wrap:wrap;gap:6px; }
+.filter-chip { display:inline-flex;align-items:center;gap:3px;background:var(--surface);border:1px solid color-mix(in srgb, var(--accent) 25%, transparent);border-radius:20px;padding:2px 8px 2px 6px;font-size:.7rem;font-weight:600; }
+.filter-chip-remove { cursor:pointer;color:var(--err);font-weight:700;font-size:.8rem;margin-right:3px;opacity:.6;transition:opacity .15s; }
+.filter-chip-remove:hover { opacity:1; }
+.filter-clear-btn { cursor:pointer;background:var(--err-lt);color:var(--err);border:1px solid color-mix(in srgb, var(--err) 25%, transparent);border-radius:var(--rs);padding:2px 8px;font-size:.68rem;font-weight:700;transition:all .15s;font-family:inherit; }
+.filter-clear-btn:hover { background:var(--err);color:#fff; }
+
 td { padding: 1px 5px; border-bottom: 1px solid var(--border); font-size: .76rem; vertical-align: middle; text-align: center; transition: background .15s; line-height: 1.15; }
 tr:last-child td { border-bottom: none; }
 tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface2) 40%, var(--surface)); }
@@ -722,7 +752,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
         <button class="btn-sm btn-danger" onclick="prodBulkDelete()" title="מחק את המוצרים שנבחרו לצמיתות">🗑 מחק נבחרים</button>
         <button class="btn-sm" onclick="prodClearSelection()" style="margin-right:auto" title="בטל את כל הבחירות">ביטול בחירה</button>
       </div>
-      <div class="card"><div id="prod-sort-bar" style="flex-shrink:0"></div><div class="tbl-wrap">
+      <div class="card"><div id="prod-sort-bar" style="flex-shrink:0"></div><div id="prod-filter-bar" style="flex-shrink:0"></div><div class="tbl-wrap">
         <table>
           <thead id="prod-thead"></thead>
           <tbody id="prod-tbody"></tbody>
@@ -762,7 +792,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
         <button class="btn-sm btn-danger" onclick="supBulkDelete()" title="מחק את התנועות שנבחרו לצמיתות">🗑️ מחק נבחרים</button>
         <button class="btn-sm" onclick="supClearSelection()" style="margin-right:auto" title="בטל את כל הבחירות">✕ בטל בחירה</button>
       </div>
-      <div class="card"><div id="sup-sort-bar" style="flex-shrink:0"></div><div class="tbl-wrap">
+      <div class="card"><div id="sup-sort-bar" style="flex-shrink:0"></div><div id="sup-filter-bar" style="flex-shrink:0"></div><div class="tbl-wrap">
         <table>
           <thead id="sup-thead"></thead>
           <tbody id="sup-tbody"></tbody>
@@ -797,7 +827,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
         <button class="btn-sm btn-danger" onclick="cntBulkDelete()" title="מחק את הספירות שנבחרו לצמיתות">🗑️ מחק נבחרים</button>
         <button class="btn-sm" onclick="cntClearSelection()" style="margin-right:auto" title="בטל את כל הבחירות">✕ בטל בחירה</button>
       </div>
-      <div class="card"><div id="cnt-sort-bar" style="flex-shrink:0"></div><div class="tbl-wrap">
+      <div class="card"><div id="cnt-sort-bar" style="flex-shrink:0"></div><div id="cnt-filter-bar" style="flex-shrink:0"></div><div class="tbl-wrap">
         <table>
           <thead id="cnt-thead"></thead>
           <tbody id="cnt-tbody"></tbody>
@@ -837,7 +867,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
       <div id="rp-date-heb" style="font-size:.76rem;color:var(--fg3);margin:2px 0 1px;min-height:16px;flex-shrink:0"></div>
       <div id="rp-insight" style="margin-bottom:4px;flex-shrink:0"></div>
       <div id="rp-summary" class="tiles rp-tiles" style="flex-shrink:0"></div>
-      <div id="rp-table"><div class="card"><div id="rp-sort-bar" style="flex-shrink:0"></div><div class="tbl-wrap">
+      <div id="rp-table"><div class="card"><div id="rp-sort-bar" style="flex-shrink:0"></div><div id="rp-filter-bar" style="flex-shrink:0"></div><div class="tbl-wrap">
         <table>
           <thead id="rp-thead"></thead>
           <tbody id="rp-tbody"></tbody>
@@ -2199,6 +2229,8 @@ function getProductMida(product) {
 const _sortState = {};
 const _colHidden = {};
 const _colOrder = {};
+const _colFilters = {};
+const _colFilterCtx = {};
 
 function _loadColPrefs(tableId) {
   try {
@@ -2260,6 +2292,7 @@ function _buildColumns(tableId, fixedCols, detailKeys) {
 
 function _renderThead(tableId, columns, hasCheckbox, checkAllFn) {
   const sorts = _sortState[tableId] || [];
+  const tf = _colFilters[tableId] || {};
   let html = '<tr>';
   if (hasCheckbox) {
     html += '<th style="width:34px"><input type="checkbox" id="' + tableId + '-check-all" onchange="' + checkAllFn + '(this.checked)" title="סמן/בטל את כל השורות"></th>';
@@ -2269,6 +2302,7 @@ function _renderThead(tableId, columns, hasCheckbox, checkAllFn) {
     const isSorted = sortIdx >= 0;
     const sortDir = isSorted ? sorts[sortIdx].dir : null;
     const arrow = isSorted ? (sortDir === 'asc' ? '&#9650;' : '&#9660;') : '&#8597;';
+    const isFiltered = tf[c.id] && tf[c.id].size > 0;
     const cls = (c.sortable ? ' class="sortable' + (isSorted ? ' sorted' : '') + '"' : '');
     const click = c.sortable ? ' onclick="_toggleSort(\'' + tableId + '\',\'' + c.id + '\',event)"' : '';
     const style = c.style ? ' style="' + c.style + '"' : '';
@@ -2276,7 +2310,10 @@ function _renderThead(tableId, columns, hasCheckbox, checkAllFn) {
     html += '<th' + cls + click + style + tip + '>';
     if (isSorted) html += '<span class="sort-badge">' + (sortIdx + 1) + '</span>';
     html += esc(c.label);
-    if (c.sortable) html += '<span class="sort-arrow">' + arrow + '</span>';
+    if (c.sortable) {
+      html += '<span class="col-filter-icon' + (isFiltered ? ' active' : '') + '" onclick="event.stopPropagation();_openColFilter(\'' + tableId + '\',\'' + c.id + '\',event)" title="סינון לפי תוכן עמודה">&#9698;</span>';
+      html += '<span class="sort-arrow">' + arrow + '</span>';
+    }
     html += '</th>';
   });
   html += '<th style="width:40px"><span class="col-gear-btn" onclick="event.stopPropagation();_openColSettings(\'' + tableId + '\')" title="הגדרת עמודות: שנה סדר, הסתר או הצג עמודות">&#9881;</span></th></tr>';
@@ -2383,6 +2420,165 @@ function _sortItems(items, tableId, columns, getVal) {
     return 0;
   });
   return sorted;
+}
+
+// ── Column Filters ──
+function _applyColFilters(items, tableId, columns, getVal) {
+  const tf = _colFilters[tableId];
+  if (!tf) return items;
+  const activeFilters = Object.entries(tf).filter(([, set]) => set && set.size > 0);
+  if (!activeFilters.length) return items;
+  return items.filter(item => {
+    for (const [colId, allowed] of activeFilters) {
+      const col = columns.find(c => c.id === colId);
+      if (!col) continue;
+      const v = String(getVal(item, col) ?? '');
+      if (!allowed.has(v)) return false;
+    }
+    return true;
+  });
+}
+
+function _hasActiveColFilters(tableId) {
+  const tf = _colFilters[tableId];
+  if (!tf) return false;
+  return Object.values(tf).some(s => s && s.size > 0);
+}
+
+function _clearColFilter(tableId, colId) {
+  if (_colFilters[tableId]) { delete _colFilters[tableId][colId]; }
+  _rerenderTable(tableId);
+}
+
+function _clearAllColFilters(tableId) {
+  _colFilters[tableId] = {};
+  _rerenderTable(tableId);
+}
+
+function _closeColFilterDropdown() {
+  const old = document.getElementById('cf-dropdown');
+  if (old) old.remove();
+  const bd = document.getElementById('cf-backdrop');
+  if (bd) bd.remove();
+}
+
+function _openColFilter(tableId, colId, event) {
+  event.stopPropagation();
+  _closeColFilterDropdown();
+
+  const ctx = _colFilterCtx[tableId];
+  if (!ctx) return;
+  const col = ctx.columns.find(c => c.id === colId);
+  if (!col) return;
+
+  const valueCounts = {};
+  ctx.items.forEach(item => {
+    const v = String(ctx.valFn(item, col) ?? '');
+    valueCounts[v] = (valueCounts[v] || 0) + 1;
+  });
+  const allValues = Object.keys(valueCounts).sort((a, b) => {
+    const na = Number(a), nb = Number(b);
+    if (!isNaN(na) && !isNaN(nb) && a !== '' && b !== '') return na - nb;
+    return a.localeCompare(b, 'he');
+  });
+
+  const currentFilter = _colFilters[tableId]?.[colId];
+  const selectedSet = currentFilter ? new Set(currentFilter) : new Set(allValues);
+
+  const rect = event.target.closest('th').getBoundingClientRect();
+
+  const backdrop = document.createElement('div');
+  backdrop.id = 'cf-backdrop';
+  backdrop.className = 'cf-backdrop';
+  backdrop.onclick = () => _closeColFilterDropdown();
+  document.body.appendChild(backdrop);
+
+  const dd = document.createElement('div');
+  dd.id = 'cf-dropdown';
+  dd.className = 'col-filter-dropdown';
+  let top = rect.bottom + 2;
+  let left = rect.left;
+  if (left + 260 > window.innerWidth) left = window.innerWidth - 270;
+  if (left < 10) left = 10;
+  if (top + 340 > window.innerHeight) top = rect.top - 340;
+  dd.style.top = top + 'px';
+  dd.style.left = left + 'px';
+
+  let html = '<input class="cf-search" placeholder="חיפוש..." oninput="_cfFilterList(this.value)">';
+  html += '<div class="cf-actions"><button onclick="_cfSelectAll()">בחר הכל</button><button onclick="_cfSelectNone()">נקה הכל</button></div>';
+  html += '<div class="cf-list" id="cf-list">';
+  allValues.forEach(v => {
+    const checked = selectedSet.has(v) ? ' checked' : '';
+    const display = v === '' ? '(ריק)' : v;
+    html += '<label class="cf-item" data-val="' + esc(v) + '"><input type="checkbox"' + checked + ' data-v="' + esc(v) + '"><span class="cf-item-label">' + esc(display) + '</span><span class="cf-item-count">' + valueCounts[v] + '</span></label>';
+  });
+  html += '</div>';
+  html += '<div class="cf-apply"><button onclick="_cfApply(\'' + tableId + '\',\'' + colId + '\')">אישור</button></div>';
+  dd.innerHTML = html;
+  document.body.appendChild(dd);
+
+  window._cfAllValues = allValues;
+}
+
+function _cfFilterList(q) {
+  const items = document.querySelectorAll('#cf-list .cf-item');
+  const lq = q.toLowerCase();
+  items.forEach(el => {
+    const val = el.getAttribute('data-val') || '';
+    el.style.display = (!lq || val.toLowerCase().includes(lq) || (val === '' && '(ריק)'.includes(lq))) ? '' : 'none';
+  });
+}
+
+function _cfSelectAll() {
+  document.querySelectorAll('#cf-list .cf-item input[type="checkbox"]').forEach(cb => {
+    if (cb.closest('.cf-item').style.display !== 'none') cb.checked = true;
+  });
+}
+
+function _cfSelectNone() {
+  document.querySelectorAll('#cf-list .cf-item input[type="checkbox"]').forEach(cb => {
+    if (cb.closest('.cf-item').style.display !== 'none') cb.checked = false;
+  });
+}
+
+function _cfApply(tableId, colId) {
+  const checks = document.querySelectorAll('#cf-list .cf-item input[type="checkbox"]');
+  const selected = new Set();
+  checks.forEach(cb => { if (cb.checked) selected.add(cb.getAttribute('data-v')); });
+  if (!_colFilters[tableId]) _colFilters[tableId] = {};
+  if (selected.size === (window._cfAllValues || []).length) {
+    delete _colFilters[tableId][colId];
+  } else {
+    _colFilters[tableId][colId] = selected;
+  }
+  _closeColFilterDropdown();
+  _rerenderTable(tableId);
+}
+
+function _renderFilterBar(tableId, columns) {
+  const barEl = document.getElementById(tableId + '-filter-bar');
+  if (!barEl) return;
+  const tf = _colFilters[tableId];
+  if (!tf || !Object.keys(tf).some(k => tf[k] && tf[k].size > 0)) {
+    barEl.innerHTML = '';
+    return;
+  }
+  let html = '<div class="filter-info-bar">';
+  html += '<span style="font-weight:700;margin-left:6px">&#9660; סינון פעיל:</span>';
+  for (const [colId, allowed] of Object.entries(tf)) {
+    if (!allowed || !allowed.size) continue;
+    const col = columns.find(c => c.id === colId);
+    const lbl = col ? col.label : colId;
+    const vals = [...allowed].slice(0, 3).map(v => v === '' ? '(ריק)' : v).join(', ');
+    const more = allowed.size > 3 ? ' +' + (allowed.size - 3) : '';
+    html += '<span class="filter-chip">';
+    html += esc(lbl) + ': ' + esc(vals + more);
+    html += '<span class="filter-chip-remove" onclick="event.stopPropagation();_clearColFilter(\'' + tableId + '\',\'' + colId + '\')" title="הסר סינון">&#10005;</span>';
+    html += '</span>';
+  }
+  html += '<button class="filter-clear-btn" onclick="_clearAllColFilters(\'' + tableId + '\')" title="נקה את כל הסינונים">&#10005; נקה סינונים</button>';
+  html += '</div>';
+  barEl.innerHTML = html;
 }
 
 function _openColSettings(tableId) {
@@ -2586,8 +2782,11 @@ function renderProducts() {
       default: return '';
     }
   }
+  _colFilterCtx['prod'] = { items: list, valFn: _prodVal, columns };
+  list = _applyColFilters(list, 'prod', columns, _prodVal);
   list = _sortItems(list, 'prod', columns, _prodVal);
   _renderThead('prod', columns, canEdit, 'prodToggleAll');
+  _renderFilterBar('prod', columns);
   const allChecked = list.length > 0 && list.every(p => _prodSelected.has(p.id));
   const checkAllEl = document.getElementById('prod-check-all');
   if (checkAllEl) checkAllEl.checked = allChecked;
@@ -2624,7 +2823,7 @@ function renderProducts() {
   if (sumBar) {
     const totalStock = list.reduce((s,p) => s + currentStock(p.id), 0);
     const zeroCount = list.filter(p => currentStock(p.id) === 0).length;
-    sumBar.style.display = (catF || subcatF) ? 'block' : 'none';
+    sumBar.style.display = (catF || subcatF || _hasActiveColFilters('prod')) ? 'block' : 'none';
     sumBar.innerHTML = 'מציג <strong>' + list.length + '</strong> מוצרים | סה"כ מלאי: <strong>' + totalStock.toLocaleString('he-IL') + '</strong> יח\' | ללא מלאי: <strong style="color:var(--err)">' + zeroCount + '</strong>';
   }
 }
@@ -3180,9 +3379,6 @@ function renderSupply() {
     if (filterSupplier && s.supplier_id !== filterSupplier) return false;
     return true;
   });
-  const totalQty = list.reduce((sum, s) => sum + (Number(s.qty)||0), 0);
-  const supSummary = document.getElementById('sup-summary');
-  if (supSummary) supSummary.textContent = list.length + ' שורות | סה"כ: ' + totalQty;
 
   const _supGetDetails = (s) => {
     const d = s.details && Object.keys(s.details).length ? s.details : getProduct(s.product_id)?.details;
@@ -3205,8 +3401,16 @@ function renderSupply() {
       default: return '';
     }
   }
+  _colFilterCtx['sup'] = { items: list, valFn: _supVal, columns };
+  list = _applyColFilters(list, 'sup', columns, _supVal);
+
+  const totalQty = list.reduce((sum, s) => sum + (Number(s.qty)||0), 0);
+  const supSummary = document.getElementById('sup-summary');
+  if (supSummary) supSummary.textContent = list.length + ' שורות | סה"כ: ' + totalQty;
+
   list = _sortItems(list, 'sup', columns, _supVal);
   _renderThead('sup', columns, true, 'supToggleAll');
+  _renderFilterBar('sup', columns);
   const checkAll = document.getElementById('sup-check-all');
   if (checkAll) checkAll.checked = false;
   document.getElementById('sup-bulk-bar').style.display = 'none';
@@ -3762,9 +3966,6 @@ function renderCounts() {
     if (filterSupplier && (c.details?.['חברה']||'') !== filterSupplier) return false;
     return true;
   });
-  const totalQty = list.reduce((sum, c) => sum + (Number(c.count)||0), 0);
-  const cntSummary = document.getElementById('cnt-summary');
-  if (cntSummary) cntSummary.textContent = 'מוצג: ' + list.length + ' שורות | סה"כ כמות: ' + totalQty;
 
   const _cntGetDetails = (c) => {
     const d = c.details && Object.keys(c.details).length ? c.details : getProduct(c.product_id)?.details;
@@ -3785,8 +3986,16 @@ function renderCounts() {
       default: return '';
     }
   }
+  _colFilterCtx['cnt'] = { items: list, valFn: _cntVal, columns };
+  list = _applyColFilters(list, 'cnt', columns, _cntVal);
+
+  const totalQty = list.reduce((sum, c) => sum + (Number(c.count)||0), 0);
+  const cntSummary = document.getElementById('cnt-summary');
+  if (cntSummary) cntSummary.textContent = 'מוצג: ' + list.length + ' שורות | סה"כ כמות: ' + totalQty;
+
   list = _sortItems(list, 'cnt', columns, _cntVal);
   _renderThead('cnt', columns, true, 'cntToggleAll');
+  _renderFilterBar('cnt', columns);
   const cntCheckAll = document.getElementById('cnt-check-all');
   if (cntCheckAll) cntCheckAll.checked = false;
   document.getElementById('cnt-bulk-bar').style.display = 'none';
@@ -4380,8 +4589,11 @@ function renderRpTable() {
     }
   }
 
-  let sorted = _sortItems(rows, 'rp', columns, _rpVal);
+  _colFilterCtx['rp'] = { items: rows, valFn: _rpVal, columns };
+  let filtered = _applyColFilters(rows, 'rp', columns, _rpVal);
+  let sorted = _sortItems(filtered, 'rp', columns, _rpVal);
   _renderThead('rp', columns, false, '');
+  _renderFilterBar('rp', columns);
 
   let tO2=0, tA2=0, tC2=0, tS2=0, tP2=0;
   sorted.forEach(r => { tO2+=r.o; tA2+=r.a; tC2+=r.c; tS2+=r.s; tP2+=r.pay; });
