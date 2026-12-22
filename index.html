@@ -1961,7 +1961,9 @@ function soldInRange(productId, from, to, supplierFilter) {
   const opening = openingStockInfo(productId, from, supplierFilter);
   const closing = closingStockInfo(productId, from, to, supplierFilter);
   const supplyInfo = supplyInfoInRange(productId, from, to, supplierFilter);
-  const sold = opening.qty + supplyInfo.qty - closing.qty;
+  const sold = supplierFilter
+    ? supplyInfo.arrived - supplyInfo.returned - closing.qty
+    : opening.qty + supplyInfo.qty - closing.qty;
   return { sold, opening, closing, supply: supplyInfo };
 }
 
