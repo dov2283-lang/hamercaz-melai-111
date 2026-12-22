@@ -1886,7 +1886,7 @@ function stockAt(productId, date, supplierFilter) {
   const subcatId = prod?.subcategory_id;
   const relCounts = _filterCountsForSupplier(
     counts.filter(c => c.product_id === productId && c.date <= date), supplierFilter
-  ).sort((a,b) => b.date.localeCompare(a.date));
+  ).sort((a,b) => b.date.localeCompare(a.date) || (b.created_at||'').localeCompare(a.created_at||''));
   const productLastDate = relCounts.length ? relCounts[0].date : null;
   if (subcatId) {
     const subcatDates = _getSubcatDatesForSupplier(supplierFilter)[subcatId] || [];
@@ -1894,7 +1894,7 @@ function stockAt(productId, date, supplierFilter) {
     if (subcatLastDate && (!productLastDate || subcatLastDate > productLastDate)) return 0;
   }
   if (!relCounts.length) return 0;
-  return relCounts.filter(c => c.date === productLastDate).reduce((s,c) => s + (Number(c.count)||0), 0);
+  return Number(relCounts.find(c => c.date === productLastDate)?.count) || 0;
 }
 
 // מלאי פתיחה = ספירה אחרונה לפני תחילת הטווח (לא כולל יום הפתיחה)
@@ -1903,7 +1903,7 @@ function openingStockInfo(productId, rangeStart, supplierFilter) {
   const subcatId = prod?.subcategory_id;
   const before = _filterCountsForSupplier(
     counts.filter(c => c.product_id === productId && c.date < rangeStart), supplierFilter
-  ).sort((a,b) => b.date.localeCompare(a.date));
+  ).sort((a,b) => b.date.localeCompare(a.date) || (b.created_at||'').localeCompare(a.created_at||''));
   const productLastDate = before.length ? before[0].date : null;
   if (subcatId) {
     const subcatDates = _getSubcatDatesForSupplier(supplierFilter)[subcatId] || [];
@@ -1912,7 +1912,7 @@ function openingStockInfo(productId, rangeStart, supplierFilter) {
       return { qty: 0, date: subcatLastDate, dateHeb: fmtHebrewDate(subcatLastDate) };
   }
   if (!before.length) return { qty: 0, date: null, dateHeb: null };
-  const qty = before.filter(c => c.date === productLastDate).reduce((s,c) => s + (Number(c.count)||0), 0);
+  const qty = Number(before.find(c => c.date === productLastDate)?.count) || 0;
   return { qty, date: productLastDate, dateHeb: fmtHebrewDate(productLastDate) };
 }
 
@@ -1922,7 +1922,7 @@ function closingStockInfo(productId, rangeStart, rangeEnd, supplierFilter) {
   const subcatId = prod?.subcategory_id;
   const inRange = _filterCountsForSupplier(
     counts.filter(c => c.product_id === productId && c.date >= rangeStart && c.date <= rangeEnd), supplierFilter
-  ).sort((a,b) => b.date.localeCompare(a.date));
+  ).sort((a,b) => b.date.localeCompare(a.date) || (b.created_at||'').localeCompare(a.created_at||''));
   const productLastDate = inRange.length ? inRange[0].date : null;
   if (subcatId) {
     const subcatDates = _getSubcatDatesForSupplier(supplierFilter)[subcatId] || [];
@@ -1932,7 +1932,7 @@ function closingStockInfo(productId, rangeStart, rangeEnd, supplierFilter) {
   }
   if (!inRange.length) return { qty: 0, date: null, dateHeb: null };
   const lastDate = productLastDate;
-  const qty = inRange.filter(c => c.date === lastDate).reduce((s,c) => s + (Number(c.count)||0), 0);
+  const qty = Number(inRange.find(c => c.date === lastDate)?.count) || 0;
   const allDates = [...new Set(inRange.map(c => c.date))].sort();
   const hasMiddle = allDates.length > 1;
   return { qty, date: lastDate, dateHeb: fmtHebrewDate(lastDate), hasMiddle, middleCount: allDates.length - 1 };
@@ -3893,6 +3893,10 @@ async function saveSupply(mode) {
       const idx = supply.findIndex(s => s.id === id);
       if (idx >= 0) supply[idx] = { ...supply[idx], ...data };
     } else {
+      const dupS = supply.find(s => s.product_id === data.product_id && s.date === data.date && s.supplier_id === data.supplier_id && Number(s.qty) === data.qty);
+      if (dupS) {
+        if (!confirm('כבר קיימת רשומת אספקה זהה (מוצר+תאריך+ספק+כמות). להוסיף בכל זאת?')) return;
+      }
       const rows = await sb('supply', { method: 'POST', body: data });
       supply.unshift(rows[0]);
     }
@@ -4256,8 +4260,17 @@ async function saveCount(mode) {
       const idx = counts.findIndex(c => c.id === id);
       if (idx >= 0) counts[idx] = { ...counts[idx], ...data };
     } else {
-      const rows = await sb('counts', { method: 'POST', body: data });
-      counts.unshift(rows[0]);
+      const company = data.details?.['חברה'] || '';
+      const dup = counts.find(c => c.product_id === data.product_id && c.date === data.date && (c.details?.['חברה']||'') === company);
+      if (dup) {
+        if (!confirm('כבר קיימת ספירה למוצר זה בתאריך זה' + (company ? ' עבור ' + company : '') + '. לעדכן את הכמות?')) return;
+        await sb('counts?id=eq.' + dup.id, { method: 'PATCH', body: { count: data.count, notes: data.notes }, prefer: 'return=minimal' });
+        const idx = counts.findIndex(c => c.id === dup.id);
+        if (idx >= 0) counts[idx] = { ...counts[idx], count: data.count, notes: data.notes };
+      } else {
+        const rows = await sb('counts', { method: 'POST', body: data });
+        counts.unshift(rows[0]);
+      }
     }
     invalidateSubcatCache(); renderCounts(); renderDashboard();
     if (mode === 'duplicate') {
@@ -4515,7 +4528,10 @@ function renderReport() {
   if (rpSupplierF) {
     const sup = suppliers.find(s => s.id === rpSupplierF);
     supplierFilter = sup ? { id: rpSupplierF, name: sup.name } : null;
-    supplierProductIds = new Set(supply.filter(s => s.supplier_id === rpSupplierF).map(s => s.product_id));
+    supplierProductIds = new Set([
+      ...supply.filter(s => s.supplier_id === rpSupplierF).map(s => s.product_id),
+      ...counts.filter(c => c.details?.['חברה'] === sup?.name).map(c => c.product_id)
+    ]);
   }
   const list = products.filter(p =>
     (!catF || p.category_id === catF) &&
@@ -7902,12 +7918,23 @@ async function qtSaveAll() {
       if (!qty || qty <= 0) continue;
       const rowDate = _qtGetRowDate(row);
       if (type === 'count') {
-        await sb('counts', { method:'POST', body:{ owner_id:ownerId, product_id:row.productId, date:rowDate, count:qty } });
+        const cntBody = { owner_id:ownerId, product_id:row.productId, date:rowDate, count:qty };
+        const qtSupId = _qtGetRowSupplierId(row);
+        if (qtSupId) { const sup = suppliers.find(s => s.id === qtSupId); if (sup) cntBody.details = { 'חברה': sup.name }; }
+        const existingCnt = counts.find(c => c.product_id === row.productId && c.date === rowDate && (c.details?.['חברה']||'') === (cntBody.details?.['חברה']||''));
+        if (existingCnt) {
+          await sb('counts?id=eq.' + existingCnt.id, { method:'PATCH', body:{ count:qty, ...(cntBody.details ? { details: cntBody.details } : {}) }, prefer:'return=minimal' });
+        } else {
+          await sb('counts', { method:'POST', body:cntBody });
+        }
       } else {
         const rowSupplierId = _qtGetRowSupplierId(row);
         const supBody = { owner_id:ownerId, product_id:row.productId, date:rowDate, qty };
         if (rowSupplierId) supBody.supplier_id = rowSupplierId;
-        await sb('supply', { method:'POST', body:supBody });
+        const existingSup = supply.find(s => s.product_id === row.productId && s.date === rowDate && s.supplier_id === (rowSupplierId||null) && Number(s.qty) === qty);
+        if (!existingSup) {
+          await sb('supply', { method:'POST', body:supBody });
+        }
       }
       insertedCount++;
     }
