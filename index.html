@@ -1859,14 +1859,37 @@ function getSubcatCountDates() {
 }
 function invalidateSubcatCache() { _subcatDatesCache = null; }
 
-function stockAt(productId, date) {
+// סינון ספירות/אספקות לפי ספק — supplierFilter = { id, name } או null
+function _filterCountsForSupplier(list, sf) {
+  if (!sf) return list;
+  return list.filter(c => { const co = c.details?.['חברה']||''; return !co || co === sf.name; });
+}
+function _filterSupplyForSupplier(list, sf) {
+  if (!sf) return list;
+  return list.filter(s => s.supplier_id === sf.id);
+}
+function _getSubcatDatesForSupplier(sf) {
+  if (!sf) return getSubcatCountDates();
+  const pMap = {};
+  products.forEach(p => { if (p.subcategory_id) pMap[p.id] = p.subcategory_id; });
+  const m = {};
+  _filterCountsForSupplier(counts, sf).forEach(c => {
+    const sc = pMap[c.product_id];
+    if (sc) { if (!m[sc]) m[sc] = new Set(); m[sc].add(c.date); }
+  });
+  for (const k in m) m[k] = [...m[k]].sort((a,b) => b.localeCompare(a));
+  return m;
+}
+
+function stockAt(productId, date, supplierFilter) {
   const prod = products.find(p => p.id === productId);
   const subcatId = prod?.subcategory_id;
-  const relCounts = counts.filter(c => c.product_id === productId && c.date <= date)
-    .sort((a,b) => b.date.localeCompare(a.date));
+  const relCounts = _filterCountsForSupplier(
+    counts.filter(c => c.product_id === productId && c.date <= date), supplierFilter
+  ).sort((a,b) => b.date.localeCompare(a.date));
   const productLastDate = relCounts.length ? relCounts[0].date : null;
   if (subcatId) {
-    const subcatDates = getSubcatCountDates()[subcatId] || [];
+    const subcatDates = _getSubcatDatesForSupplier(supplierFilter)[subcatId] || [];
     const subcatLastDate = subcatDates.find(d => d <= date) || null;
     if (subcatLastDate && (!productLastDate || subcatLastDate > productLastDate)) return 0;
   }
@@ -1875,14 +1898,15 @@ function stockAt(productId, date) {
 }
 
 // מלאי פתיחה = ספירה אחרונה לפני תחילת הטווח (לא כולל יום הפתיחה)
-function openingStockInfo(productId, rangeStart) {
+function openingStockInfo(productId, rangeStart, supplierFilter) {
   const prod = products.find(p => p.id === productId);
   const subcatId = prod?.subcategory_id;
-  const before = counts.filter(c => c.product_id === productId && c.date < rangeStart)
-    .sort((a,b) => b.date.localeCompare(a.date));
+  const before = _filterCountsForSupplier(
+    counts.filter(c => c.product_id === productId && c.date < rangeStart), supplierFilter
+  ).sort((a,b) => b.date.localeCompare(a.date));
   const productLastDate = before.length ? before[0].date : null;
   if (subcatId) {
-    const subcatDates = getSubcatCountDates()[subcatId] || [];
+    const subcatDates = _getSubcatDatesForSupplier(supplierFilter)[subcatId] || [];
     const subcatLastDate = subcatDates.find(d => d < rangeStart) || null;
     if (subcatLastDate && (!productLastDate || subcatLastDate > productLastDate))
       return { qty: 0, date: subcatLastDate, dateHeb: fmtHebrewDate(subcatLastDate) };
@@ -1893,14 +1917,15 @@ function openingStockInfo(productId, rangeStart) {
 }
 
 // מלאי סגירה = ספירה אחרונה בתוך הטווח (כולל יום הסגירה)
-function closingStockInfo(productId, rangeStart, rangeEnd) {
+function closingStockInfo(productId, rangeStart, rangeEnd, supplierFilter) {
   const prod = products.find(p => p.id === productId);
   const subcatId = prod?.subcategory_id;
-  const inRange = counts.filter(c => c.product_id === productId && c.date >= rangeStart && c.date <= rangeEnd)
-    .sort((a,b) => b.date.localeCompare(a.date));
+  const inRange = _filterCountsForSupplier(
+    counts.filter(c => c.product_id === productId && c.date >= rangeStart && c.date <= rangeEnd), supplierFilter
+  ).sort((a,b) => b.date.localeCompare(a.date));
   const productLastDate = inRange.length ? inRange[0].date : null;
   if (subcatId) {
-    const subcatDates = getSubcatCountDates()[subcatId] || [];
+    const subcatDates = _getSubcatDatesForSupplier(supplierFilter)[subcatId] || [];
     const subcatLastDate = subcatDates.find(d => d >= rangeStart && d <= rangeEnd) || null;
     if (subcatLastDate && (!productLastDate || subcatLastDate > productLastDate))
       return { qty: 0, date: subcatLastDate, dateHeb: fmtHebrewDate(subcatLastDate), hasMiddle: false, middleCount: 0 };
@@ -1913,24 +1938,29 @@ function closingStockInfo(productId, rangeStart, rangeEnd) {
   return { qty, date: lastDate, dateHeb: fmtHebrewDate(lastDate), hasMiddle, middleCount: allDates.length - 1 };
 }
 
-function supplyInRange(productId, from, to) {
-  return supply.filter(s => s.product_id === productId && s.date >= from && s.date <= to)
-    .reduce((s,x) => s + (Number(x.qty)||0), 0);
+function supplyInRange(productId, from, to, supplierFilter) {
+  return _filterSupplyForSupplier(
+    supply.filter(s => s.product_id === productId && s.date >= from && s.date <= to), supplierFilter
+  ).reduce((s,x) => s + (Number(x.qty)||0), 0);
 }
 
-// מידע מפורט על אספקות בטווח
-function supplyInfoInRange(productId, from, to) {
-  const items = supply.filter(s => s.product_id === productId && s.date >= from && s.date <= to);
+// מידע מפורט על אספקות בטווח — כולל פיצול הגעות/חזרות
+function supplyInfoInRange(productId, from, to, supplierFilter) {
+  const items = _filterSupplyForSupplier(
+    supply.filter(s => s.product_id === productId && s.date >= from && s.date <= to), supplierFilter
+  );
   const qty = items.reduce((s,x) => s + (Number(x.qty)||0), 0);
+  const arrived = items.filter(x => (Number(x.qty)||0) > 0).reduce((s,x) => s + (Number(x.qty)||0), 0);
+  const returned = items.filter(x => (Number(x.qty)||0) < 0).reduce((s,x) => s + Math.abs(Number(x.qty)||0), 0);
   const dates = [...new Set(items.map(s => s.date))].sort();
-  return { qty, dates };
+  return { qty, arrived, returned, dates };
 }
 
 // חישוב מכירות מלא עם מידע עזר
-function soldInRange(productId, from, to) {
-  const opening = openingStockInfo(productId, from);
-  const closing = closingStockInfo(productId, from, to);
-  const supplyInfo = supplyInfoInRange(productId, from, to);
+function soldInRange(productId, from, to, supplierFilter) {
+  const opening = openingStockInfo(productId, from, supplierFilter);
+  const closing = closingStockInfo(productId, from, to, supplierFilter);
+  const supplyInfo = supplyInfoInRange(productId, from, to, supplierFilter);
   const sold = opening.qty + supplyInfo.qty - closing.qty;
   return { sold, opening, closing, supply: supplyInfo };
 }
@@ -2698,7 +2728,7 @@ function _rpFixedCols() {
     { id: 'category', label: 'קטגוריה', sortable: true },
     { id: 'subcategory', label: 'תת-קטגוריה', sortable: true },
     { id: 'opening', label: 'פתיחה', sortable: true },
-    { id: 'purchases', label: 'קניות', sortable: true },
+    { id: 'purchases', label: 'הגיע', sortable: true },
     { id: 'closing', label: 'סגירה', sortable: true },
     { id: 'sold', label: 'נמכר', sortable: true },
     { id: 'revenue', label: 'הכנסה', sortable: true }
@@ -4480,8 +4510,11 @@ function renderReport() {
   const rpSupplierF = document.getElementById('rp-supplier-filter')?.value || '';
   _populateSugFilter('rp-sug-filter', catF, subcatF);
   _rpPopulateSupplierFilter();
+  let supplierFilter = null;
   let supplierProductIds = null;
   if (rpSupplierF) {
+    const sup = suppliers.find(s => s.id === rpSupplierF);
+    supplierFilter = sup ? { id: rpSupplierF, name: sup.name } : null;
     supplierProductIds = new Set(supply.filter(s => s.supplier_id === rpSupplierF).map(s => s.product_id));
   }
   const list = products.filter(p =>
@@ -4490,16 +4523,19 @@ function renderReport() {
     (!sugF || (p.details?.['סוג']||'') === sugF) &&
     (!supplierProductIds || supplierProductIds.has(p.id))
   );
-  let tO=0, tA=0, tC=0, tS=0, tP=0;
+  window._rpSupplierFilter = supplierFilter;
+  let tO=0, tA=0, tC=0, tS=0, tP=0, tArr=0, tRet=0;
 
   const rows = list.map(p => {
-    const info = soldInRange(p.id, from, to);
+    const info = soldInRange(p.id, from, to, supplierFilter);
     const o = info.opening.qty;
     const a = info.supply.qty;
     const c = info.closing.qty;
     const s = info.sold;
-    tO+=o; tA+=a; tC+=c; tS+=s; tP += s*(p.price||0);
-    return { p, o, a, c, s, pay: s*(p.price||0), info };
+    const arrived = info.supply.arrived || 0;
+    const returned = info.supply.returned || 0;
+    tO+=o; tA+=a; tC+=c; tS+=s; tP += s*(p.price||0); tArr+=arrived; tRet+=returned;
+    return { p, o, a, c, s, pay: s*(p.price||0), info, arrived, returned };
   }).filter(r => r.o || r.a || r.c || r.s);
 
   // מידע חכם על הדוח
@@ -4519,10 +4555,12 @@ function renderReport() {
       '</div>';
   } else if (insightEl) insightEl.innerHTML = '';
 
-  // סיכום
+  // סיכום — עם פיצול הגעות/חזרות
+  const retTile = tRet ? '<div class="tile"><div class="tile-label">חזרות</div><div class="tile-val" style="color:var(--warn)">' + tRet + '</div></div>' : '';
   document.getElementById('rp-summary').innerHTML =
     '<div class="tile"><div class="tile-label">מלאי פתיחה</div><div class="tile-val">' + tO + '</div></div>' +
-    '<div class="tile"><div class="tile-label">קניות (אספקה)</div><div class="tile-val" style="color:var(--accent)">' + tA + '</div></div>' +
+    '<div class="tile"><div class="tile-label">הגיע</div><div class="tile-val" style="color:var(--accent)">' + tArr + '</div></div>' +
+    retTile +
     '<div class="tile"><div class="tile-label">מלאי סגירה</div><div class="tile-val">' + tC + '</div></div>' +
     '<div class="tile ' + (tS < 0 ? 'err' : 'ok') + '"><div class="tile-label">נמכר</div><div class="tile-val">' + tS + '</div></div>' +
     '<div class="tile ok"><div class="tile-label">הכנסה</div><div class="tile-val" style="font-size:1rem">' + fmtMoney(tP) + '</div></div>';
@@ -4539,7 +4577,7 @@ function renderReport() {
   renderRpTable();
 
   // שמור נתונים לייצוא
-  window._rpExportData = { rows, tO, tA, tC, tS, tP, from: displayFrom, to: displayTo };
+  window._rpExportData = { rows, tO, tA, tC, tS, tP, tArr, tRet, from: displayFrom, to: displayTo };
 
   // תצוגת תנועות — היסטוריית אספקה+ספירות בתקופה לפי קטגוריה
   renderRpMovements(displayFrom, displayTo, catF, subcatF);
@@ -4581,7 +4619,7 @@ function renderRpTable() {
       case 'category': { const cat = getCat(r.p.category_id); return cat?.name || ''; }
       case 'subcategory': { const sub = getSubcat(r.p.subcategory_id); return sub?.name || ''; }
       case 'opening': return r.o;
-      case 'purchases': return r.a;
+      case 'purchases': return r.arrived || r.a;
       case 'closing': return r.c;
       case 'sold': return r.s;
       case 'revenue': return r.pay;
@@ -4595,12 +4633,14 @@ function renderRpTable() {
   _renderThead('rp', columns, false, '');
   _renderFilterBar('rp', columns);
 
-  let tO2=0, tA2=0, tC2=0, tS2=0, tP2=0;
-  sorted.forEach(r => { tO2+=r.o; tA2+=r.a; tC2+=r.c; tS2+=r.s; tP2+=r.pay; });
+  let tO2=0, tA2=0, tC2=0, tS2=0, tP2=0, tArr2=0, tRet2=0;
+  sorted.forEach(r => { tO2+=r.o; tA2+=r.a; tC2+=r.c; tS2+=r.s; tP2+=r.pay; tArr2+=(r.arrived||0); tRet2+=(r.returned||0); });
 
+  const retTile2 = tRet2 ? '<div class="tile"><div class="tile-label">חזרות</div><div class="tile-val" style="color:var(--warn)">' + tRet2 + '</div></div>' : '';
   document.getElementById('rp-summary').innerHTML =
     '<div class="tile"><div class="tile-label">מלאי פתיחה</div><div class="tile-val">' + tO2 + '</div></div>' +
-    '<div class="tile"><div class="tile-label">קניות (אספקה)</div><div class="tile-val" style="color:var(--accent)">' + tA2 + '</div></div>' +
+    '<div class="tile"><div class="tile-label">הגיע</div><div class="tile-val" style="color:var(--accent)">' + tArr2 + '</div></div>' +
+    retTile2 +
     '<div class="tile"><div class="tile-label">מלאי סגירה</div><div class="tile-val">' + tC2 + '</div></div>' +
     '<div class="tile ' + (tS2 < 0 ? 'err' : 'ok') + '"><div class="tile-label">נמכר</div><div class="tile-val">' + tS2 + '</div></div>' +
     '<div class="tile ok"><div class="tile-label">הכנסה</div><div class="tile-val" style="font-size:1rem">' + fmtMoney(tP2) + '</div></div>';
@@ -4642,7 +4682,10 @@ function renderRpTable() {
           case 'category': row += '<td>' + (cat ? esc(cat.name) : '—') + '</td>'; break;
           case 'subcategory': row += '<td style="font-size:.8rem;color:var(--fg2)">' + (sub ? esc(sub.name) : '—') + '</td>'; break;
           case 'opening': row += '<td class="tbl-num">' + (r.o || '—') + oDate + '</td>'; break;
-          case 'purchases': row += '<td class="tbl-num" style="color:var(--accent);font-weight:600">' + (r.a || '—') + aDates + '</td>'; break;
+          case 'purchases': {
+            const retInfo = r.returned > 0 ? '<br><span style="font-size:.6rem;color:var(--warn)">חזרות: ' + r.returned + '</span>' : '';
+            row += '<td class="tbl-num" style="color:var(--accent);font-weight:600">' + (r.arrived || '—') + aDates + retInfo + '</td>'; break;
+          }
           case 'closing': row += '<td class="tbl-num">' + (r.c || '—') + cDate + '</td>'; break;
           case 'sold': row += '<td class="tbl-num">' + soldCell + '</td>'; break;
           case 'revenue': row += '<td class="tbl-num">' + (r.pay ? fmtMoney(r.pay) : '—') + '</td>'; break;
@@ -4656,7 +4699,8 @@ function renderRpTable() {
     '<td colspan="' + colCount + '"><div style="display:flex;justify-content:space-around;flex-wrap:wrap;gap:8px">' +
     '<span>סה"כ ' + sorted.length + ' מוצרים</span>' +
     '<span>פתיחה: ' + tO2 + '</span>' +
-    '<span style="color:var(--accent)">קניות: ' + tA2 + '</span>' +
+    '<span style="color:var(--accent)">הגיע: ' + tArr2 + '</span>' +
+    (tRet2 ? '<span style="color:var(--warn)">חזרות: ' + tRet2 + '</span>' : '') +
     '<span>סגירה: ' + tC2 + '</span>' +
     '<span style="color:' + (tS2<0?'var(--err)':'var(--ok)') + '">נמכר: ' + tS2 + '</span>' +
     '<span>הכנסה: ' + fmtMoney(tP2) + '</span>' +
@@ -4665,16 +4709,17 @@ function renderRpTable() {
 }
 
 function renderRpMovements(from, to, catF, subcatF) {
-  // אסוף תנועות: אספקה + ספירות מלאי
-  const supplyEvts = supply
+  const sf = window._rpSupplierFilter;
+  const supplyEvts = _filterSupplyForSupplier(supply, sf)
     .filter(s => s.date >= from && s.date <= to)
     .filter(s => (!catF || (getProduct(s.product_id)?.category_id === catF)) && (!subcatF || (getProduct(s.product_id)?.subcategory_id === subcatF)))
     .map(s => {
       const p = getProduct(s.product_id);
-      return { date: s.date, type: 'supply', typeLbl: '📦 אספקה', product: p?.name||'?', details: (s.details && Object.keys(s.details).length ? detailBadgesFromObj(s.details) : detailBadges(p)), qty: s.qty||s.quantity||0, note: s.notes||'', catId: p?.category_id };
+      const qv = s.qty||s.quantity||0;
+      return { date: s.date, type: 'supply', typeLbl: qv < 0 ? '↩ חזרה' : '📦 אספקה', product: p?.name||'?', details: (s.details && Object.keys(s.details).length ? detailBadgesFromObj(s.details) : detailBadges(p)), qty: qv, note: s.notes||'', catId: p?.category_id };
     });
 
-  const countEvts = counts
+  const countEvts = _filterCountsForSupplier(counts, sf)
     .filter(c => c.date >= from && c.date <= to)
     .filter(c => (!catF || (getProduct(c.product_id)?.category_id === catF)) && (!subcatF || (getProduct(c.product_id)?.subcategory_id === subcatF)))
     .map(c => {
@@ -4722,21 +4767,20 @@ function exportReportExcel() {
   lines.push('דוח מלאי — ' + catName + (subcatName && subcatName !== 'כל תת-הקטגוריות' ? ' / ' + subcatName : ''));
   lines.push('תקופה: ' + fmtDate(from) + ' (' + fmtHebrewDate(from) + ')' + ' — ' + fmtDate(to) + ' (' + fmtHebrewDate(to) + ')');
   lines.push('');
-  lines.push(['מוצר','פרטים','קטגוריה','מלאי פתיחה','קניות (אספקה)','מלאי סגירה','נמכר','הכנסה'].join(','));
+  lines.push(['מוצר','פרטים','קטגוריה','מלאי פתיחה','הגיע','חזרות','מלאי סגירה','נמכר','הכנסה'].join(','));
 
   d.rows.forEach(r => {
-    // פרטים כטקסט רגיל
     const detailTxt = r.p.details ? Object.entries(r.p.details).map(([k,v])=>k+':'+v).join(' | ') : '';
     const catTxt = getCat(r.p.category_id)?.name || '';
     lines.push([
       '"' + (r.p.name||'').replace(/"/g,'""') + '"',
       '"' + detailTxt.replace(/"/g,'""') + '"',
       '"' + catTxt.replace(/"/g,'""') + '"',
-      r.o, r.a, r.c, r.s,
+      r.o, r.arrived||0, r.returned||0, r.c, r.s,
       '"' + fmtMoney(r.pay).replace(/"/g,'""') + '"'
     ].join(','));
   });
-  lines.push(['','','סה"כ', d.tO, d.tA, d.tC, d.tS, '"' + fmtMoney(d.tP) + '"'].join(','));
+  lines.push(['','','סה"כ', d.tO, d.tArr||0, d.tRet||0, d.tC, d.tS, '"' + fmtMoney(d.tP) + '"'].join(','));
 
   const blob = new Blob([BOM + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
