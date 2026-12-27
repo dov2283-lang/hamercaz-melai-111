@@ -4482,11 +4482,26 @@ function rpBuildDateTable() {
     } else warnEl.style.display = 'none';
   } else if (warnEl) warnEl.style.display = 'none';
 
-  area.innerHTML = '<div style="font-weight:600;font-size:.88rem;margin-bottom:8px;color:var(--fg1)">בחר 2 תאריכי ספירה (פתיחה וסגירה):</div>' +
+  // מצא תאריך אספקה ראשון לקטגוריה
+  const matchProdsForDate = products.filter(p => (!catF || p.category_id === catF) && (!subcatF || p.subcategory_id === subcatF) && (!sugF || (p.details?.['סוג']||'') === sugF));
+  const matchProdIds = new Set(matchProdsForDate.map(p => p.id));
+  const firstSupplyDate = supply.filter(s => matchProdIds.has(s.product_id)).map(s => s.date).sort()[0] || null;
+  const hasBeginning = firstSupplyDate && (!dateRows.length || firstSupplyDate < dateRows[dateRows.length - 1].date);
+
+  const beginSel = _rpSelectedDates.has('__beginning__');
+  const beginRow = hasBeginning ? '<tr style="cursor:pointer;background:' + (beginSel ? 'var(--accent-lt);font-weight:600' : '#f0f7ee') + '" onclick="rpPickDate(\'__beginning__\')" title="דוח מכירות — מתחילת הפעילות ללא מלאי פתיחה">' +
+    '<td style="text-align:center;font-size:.85rem">' + (beginSel ? '✅' : '⬜') + '</td>' +
+    '<td style="white-space:nowrap;color:#2e7d32">מתחילת הפעילות</td>' +
+    '<td style="font-size:.7rem;color:var(--fg3)">מלאי פתיחה = 0 (מ-' + fmtDate(firstSupplyDate) + ')</td>' +
+    '<td style="text-align:center;font-weight:600;color:#2e7d32">דוח מכירות</td>' +
+    (!subcatF ? '<td></td>' : '') + '</tr>' : '';
+
+  area.innerHTML = '<div style="font-weight:600;font-size:.88rem;margin-bottom:8px;color:var(--fg1)">בחר 2 תאריכים (פתיחה וסגירה):</div>' +
     '<div class="card"><div class="tbl-wrap"><table><thead><tr>' +
     '<th style="width:40px"></th><th>תאריך</th><th>תאריך עברי</th><th style="text-align:center">מוצרים שנספרו</th>' +
     (!subcatF ? '<th>תתי-קטגוריות</th>' : '') +
     '</tr></thead><tbody>' +
+    beginRow +
     dateRows.map(d => {
       const sel = _rpSelectedDates.has(d.date);
       return '<tr style="cursor:pointer;' + (sel ? 'background:var(--accent-lt);font-weight:600' : '') + '" onclick="rpPickDate(\'' + d.date + '\')">' +
@@ -4509,7 +4524,13 @@ function rpPickDate(date) {
   }
   if (_rpSelectedDates.size === 2) {
     const s = [..._rpSelectedDates].sort();
-    _rpOpenDate = s[0]; _rpCloseDate = s[1];
+    // __beginning__ is always the opening (earliest)
+    if (s.includes('__beginning__')) {
+      _rpOpenDate = '__beginning__';
+      _rpCloseDate = s.find(d => d !== '__beginning__');
+    } else {
+      _rpOpenDate = s[0]; _rpCloseDate = s[1];
+    }
   } else { _rpOpenDate = null; _rpCloseDate = null; }
   rpBuildDateTable();
   if (_rpSelectedDates.size === 2) renderReport();
@@ -4521,10 +4542,17 @@ function rpUpdateSelectedInfo() {
   if (_rpSelectedDates.size === 0) el.innerHTML = '<span style="color:var(--fg3)">לחץ על שורה בטבלה כדי לבחור תאריך</span>';
   else if (_rpSelectedDates.size === 1) {
     const d = [..._rpSelectedDates][0];
-    el.innerHTML = '✅ נבחר: <strong>' + fmtDate(d) + '</strong> — <span style="color:var(--accent)">בחר תאריך נוסף</span>';
+    const label = d === '__beginning__' ? 'מתחילת הפעילות' : fmtDate(d);
+    el.innerHTML = '✅ נבחר: <strong>' + label + '</strong> — <span style="color:var(--accent)">בחר תאריך נוסף</span>';
   } else {
     const s = [..._rpSelectedDates].sort();
-    el.innerHTML = '✅ פתיחה: <strong>' + fmtDate(s[0]) + '</strong> &nbsp;|&nbsp; ✅ סגירה: <strong>' + fmtDate(s[1]) + '</strong>';
+    const hasBegin = s.includes('__beginning__');
+    if (hasBegin) {
+      const closeDate = s.find(d => d !== '__beginning__');
+      el.innerHTML = '📊 <strong style="color:#2e7d32">דוח מכירות</strong> — מתחילת הפעילות עד <strong>' + fmtDate(closeDate) + '</strong>';
+    } else {
+      el.innerHTML = '✅ פתיחה: <strong>' + fmtDate(s[0]) + '</strong> &nbsp;|&nbsp; ✅ סגירה: <strong>' + fmtDate(s[1]) + '</strong>';
+    }
   }
 }
 
@@ -4546,18 +4574,24 @@ function renderReport() {
 
   if (!_rpOpenDate || !_rpCloseDate) { rpBuildDateTable(); return; }
 
-  const from = rpNextDay(_rpOpenDate);
+  const isSalesReport = _rpOpenDate === '__beginning__';
+  // עבור דוח מכירות: from = תאריך מוקדם מאוד (לפני כל הנתונים), כך שמלאי פתיחה = 0
+  const from = isSalesReport ? '2000-01-01' : rpNextDay(_rpOpenDate);
   const to = _rpCloseDate;
-  const displayFrom = _rpOpenDate;
+  const displayFrom = isSalesReport ? 'מתחילת הפעילות' : _rpOpenDate;
   const displayTo = _rpCloseDate;
 
   ['rp-view-toggle','rp-export-btn','rp-print-btn'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = ''; });
 
-  const hebFrom = fmtHebrewDate(displayFrom);
   const hebTo = fmtHebrewDate(displayTo);
   const hebEl = document.getElementById('rp-date-heb');
   if (hebEl) {
-    hebEl.innerHTML = '📅 ' + fmtDate(displayFrom) + (hebFrom ? ' <span style="color:var(--fg3);font-size:.85em">' + hebFrom + '</span>' : '') + ' — ' + fmtDate(displayTo) + (hebTo ? ' <span style="color:var(--fg3);font-size:.85em">' + hebTo + '</span>' : '');
+    if (isSalesReport) {
+      hebEl.innerHTML = '📊 <strong style="color:#2e7d32">דוח מכירות</strong> — מתחילת הפעילות עד ' + fmtDate(displayTo) + (hebTo ? ' <span style="color:var(--fg3);font-size:.85em">' + hebTo + '</span>' : '');
+    } else {
+      const hebFrom = fmtHebrewDate(displayFrom);
+      hebEl.innerHTML = '📅 ' + fmtDate(displayFrom) + (hebFrom ? ' <span style="color:var(--fg3);font-size:.85em">' + hebFrom + '</span>' : '') + ' — ' + fmtDate(displayTo) + (hebTo ? ' <span style="color:var(--fg3);font-size:.85em">' + hebTo + '</span>' : '');
+    }
   }
 
   const sugF = document.getElementById('rp-sug-filter')?.value || '';
