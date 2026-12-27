@@ -867,6 +867,7 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
       <div id="rp-date-heb" style="font-size:.76rem;color:var(--fg3);margin:2px 0 1px;min-height:16px;flex-shrink:0"></div>
       <div id="rp-insight" style="margin-bottom:4px;flex-shrink:0"></div>
       <div id="rp-summary" class="tiles rp-tiles" style="flex-shrink:0"></div>
+      <div id="rp-opt-warnings"></div>
       <div id="rp-table"><div class="card"><div id="rp-sort-bar" style="flex-shrink:0"></div><div id="rp-filter-bar" style="flex-shrink:0"></div><div class="tbl-wrap">
         <table>
           <thead id="rp-thead"></thead>
@@ -1191,6 +1192,13 @@ td[data-editable]:hover { background: color-mix(in srgb, var(--accent-lt) 60%, v
           <label>ערכים אפשריים ברשימה <span style="font-weight:400;color:var(--fg3)">(הפרד בפסיק)</span></label>
           <input id="new-dt-values" placeholder="לדוגמא: S, M, L, XL  או  שחור, לבן, אדום">
           <div style="font-size:.74rem;color:var(--fg3);margin-top:3px">💡 אפשר להוסיף ערכים נוספים בעריכה מאוחר יותר</div>
+        </div>
+        <div class="form-group" style="margin:8px 0 0">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+            <input type="checkbox" id="new-dt-required" checked style="width:auto;margin:0">
+            <span>שדה חובה</span>
+            <span style="font-weight:400;color:var(--fg3);font-size:.78rem">— אם לא מסומן, השדה יהיה רשות ולא חייב מילוי</span>
+          </label>
         </div>
         <input type="hidden" id="dt-edit-idx" value="-1">
         <div style="display:flex;gap:8px;margin-top:10px">
@@ -3111,13 +3119,15 @@ function onProdSubcatChange() {
     '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">' +
     detailTypes.map(dt => {
       const val = existing[dt.label] !== undefined ? existing[dt.label] : '';
+      const isReq = dt.required !== false;
+      const reqMark = isReq ? ' *' : ' <span style="color:var(--fg3);font-size:.75rem">(רשות)</span>';
       if (dt.inputType === 'number') {
-        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><input type="number" data-detail="' + esc(dt.label) + '" value="' + esc(String(val)) + '" step="any"></div>';
+        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + reqMark + '</label><input type="number" data-detail="' + esc(dt.label) + '" value="' + esc(String(val)) + '" step="any"></div>';
       } else if (dt.allowedValues && dt.allowedValues.length) {
         const opts = dt.allowedValues.map(v => '<option value="' + esc(String(v)) + '"' + (String(v)===String(val)?' selected':'') + '>' + esc(String(v)) + '</option>').join('');
-        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><select data-detail="' + esc(dt.label) + '"><option value="">—</option>' + opts + '</select></div>';
+        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + reqMark + '</label><select data-detail="' + esc(dt.label) + '"><option value="">—</option>' + opts + '</select></div>';
       } else {
-        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><input type="text" data-detail="' + esc(dt.label) + '" value="' + esc(String(val)) + '"></div>';
+        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + reqMark + '</label><input type="text" data-detail="' + esc(dt.label) + '" value="' + esc(String(val)) + '"></div>';
       }
     }).join('') +
     '</div>';
@@ -3184,6 +3194,13 @@ async function saveProduct() {
       details[key] = el.type === 'number' ? (parseFloat(val) || val) : val;
     }
   });
+  // בדיקת שדות חובה
+  const reqDts = getDetailTypes(subcatId).filter(dt => dt.required !== false);
+  const missingReq = reqDts.filter(dt => !details[dt.label]);
+  if (missingReq.length) {
+    alert('נא למלא שדות חובה: ' + missingReq.map(dt => dt.label).join(', '));
+    return;
+  }
 
   const data = {
     name, owner_id: orgOwnerId(),
@@ -3271,13 +3288,15 @@ function onQpSubcatChange() {
   container.innerHTML =
     '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:8px">' +
     detailTypes.map(dt => {
+      const isReq = dt.required !== false;
+      const reqMark = isReq ? ' *' : ' <span style="color:var(--fg3);font-size:.75rem">(רשות)</span>';
       if (dt.allowedValues && dt.allowedValues.length) {
         const opts = dt.allowedValues.map(v => '<option value="' + esc(String(v)) + '">' + esc(String(v)) + '</option>').join('');
-        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><select data-qp-detail="' + esc(dt.label) + '"><option value="">—</option>' + opts + '</select></div>';
+        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + reqMark + '</label><select data-qp-detail="' + esc(dt.label) + '"><option value="">—</option>' + opts + '</select></div>';
       } else if (dt.inputType === 'number') {
-        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><input type="number" data-qp-detail="' + esc(dt.label) + '" step="any"></div>';
+        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + reqMark + '</label><input type="number" data-qp-detail="' + esc(dt.label) + '" step="any"></div>';
       } else {
-        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><input type="text" data-qp-detail="' + esc(dt.label) + '"></div>';
+        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + reqMark + '</label><input type="text" data-qp-detail="' + esc(dt.label) + '"></div>';
       }
     }).join('') + '</div>';
 }
@@ -3301,6 +3320,12 @@ async function saveQuickProduct() {
     const v = el.value.trim();
     if (v) details[k] = el.type === 'number' ? (parseFloat(v) || v) : v;
   });
+  // בדיקת שדות חובה
+  if (subcatId) {
+    const reqDts = getDetailTypes(subcatId).filter(dt => dt.required !== false);
+    const missingReq = reqDts.filter(dt => !details[dt.label]);
+    if (missingReq.length) { errEl.textContent = 'נא למלא שדות חובה: ' + missingReq.map(dt => dt.label).join(', '); return; }
+  }
   const body = { name, owner_id: orgOwnerId(), category_id: catId, is_active: true };
   if (subcatId) body.subcategory_id = subcatId;
   if (barcode) body.barcode = barcode;
@@ -3768,14 +3793,16 @@ function _renderDetailFields(containerId, matchDivId, hiddenProdId, addLinkId, b
     '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">' +
     detailTypes.map(dt => {
       const val = existing[dt.label] !== undefined ? existing[dt.label] : '';
+      const isReq = dt.required !== false;
+      const reqMark = isReq ? ' *' : ' <span style="color:var(--fg3);font-size:.75rem">(רשות)</span>';
       const changeCall = 'onDetailFieldChange(\'' + containerId + '\',\'' + matchDivId + '\',\'' + hiddenProdId + '\',\'' + (addLinkId||'') + '\')';
       if (dt.inputType === 'number') {
-        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><input type="number" data-detail="' + esc(dt.label) + '" value="' + esc(String(val)) + '" step="any" oninput="' + changeCall + '"></div>';
+        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + reqMark + '</label><input type="number" data-detail="' + esc(dt.label) + '" value="' + esc(String(val)) + '" step="any" oninput="' + changeCall + '"></div>';
       } else if (dt.allowedValues && dt.allowedValues.length) {
         const opts = dt.allowedValues.map(v => '<option value="' + esc(String(v)) + '"' + (String(v)===String(val)?' selected':'') + '>' + esc(String(v)) + '</option>').join('');
-        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><select data-detail="' + esc(dt.label) + '" onchange="' + changeCall + '"><option value="">—</option>' + opts + '</select></div>';
+        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + reqMark + '</label><select data-detail="' + esc(dt.label) + '" onchange="' + changeCall + '"><option value="">—</option>' + opts + '</select></div>';
       } else {
-        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + '</label><input type="text" data-detail="' + esc(dt.label) + '" value="' + esc(String(val)) + '" oninput="' + changeCall + '"></div>';
+        return '<div class="form-group" style="margin:0"><label>' + esc(dt.label) + reqMark + '</label><input type="text" data-detail="' + esc(dt.label) + '" value="' + esc(String(val)) + '" oninput="' + changeCall + '"></div>';
       }
     }).join('') +
     '</div>';
@@ -3879,6 +3906,13 @@ async function saveSupply(mode) {
     ...(Object.keys(supDetails).length ? { details: supDetails } : {})
   };
   if (!data.product_id || !data.date) { alert('נא לבחור תאריך ומוצר'); return; }
+  // בדיקת שדות חובה באספקה
+  const supProd = getProduct(data.product_id);
+  if (supProd) {
+    const reqDts = getDetailTypes(supProd.subcategory_id).filter(dt => dt.required !== false);
+    const missingReq = reqDts.filter(dt => !supDetails[dt.label]);
+    if (missingReq.length) { alert('נא למלא שדות חובה: ' + missingReq.map(dt => dt.label).join(', ')); return; }
+  }
   // שמור snapshot של הנתונים לפני שליחה (לשכפול)
   const snapshot = mode === 'duplicate' ? {
     date: data.date, product_id: data.product_id, qty: data.qty,
@@ -4248,6 +4282,13 @@ async function saveCount(mode) {
     ...(Object.keys(cntDetails).length ? { details: cntDetails } : {})
   };
   if (!data.product_id || !data.date) { alert('נא לבחור תאריך ומוצר'); return; }
+  // בדיקת שדות חובה בספירה
+  const cntProd = getProduct(data.product_id);
+  if (cntProd) {
+    const reqDts = getDetailTypes(cntProd.subcategory_id).filter(dt => dt.required !== false);
+    const missingReq = reqDts.filter(dt => !cntDetails[dt.label]);
+    if (missingReq.length) { alert('נא למלא שדות חובה: ' + missingReq.map(dt => dt.label).join(', ')); return; }
+  }
   const snapshot = mode === 'duplicate' ? {
     date: data.date, product_id: data.product_id, count: data.count,
     notes: data.notes, details: { ...cntDetails },
@@ -4649,6 +4690,33 @@ function renderRpTable() {
   _renderThead('rp', columns, false, '');
   _renderFilterBar('rp', columns);
 
+  // בדיקת אזהרת שדות רשות — רק לעמודות פרט
+  let optWarnings = [];
+  columns.forEach(col => {
+    if (col.type !== 'detail') return;
+    const subcatIds = [...new Set(rows.map(r => r.p.subcategory_id).filter(Boolean))];
+    for (const scId of subcatIds) {
+      const dts = getDetailTypes(scId);
+      const dtDef = dts.find(d => d.label === col.detailKey);
+      if (!dtDef || dtDef.required !== false) continue;
+      const scRows = rows.filter(r => r.p.subcategory_id === scId);
+      const filled = scRows.filter(r => r.p.details?.[col.detailKey]);
+      if (filled.length < scRows.length) {
+        const pct = Math.round((filled.length / scRows.length) * 100);
+        const sub = getSubcat(scId);
+        optWarnings.push(esc(col.detailKey) + ' (' + esc(sub?.name||'') + '): ' + filled.length + '/' + scRows.length + ' (' + pct + '%)');
+      }
+    }
+  });
+  const optWarnEl = document.getElementById('rp-opt-warnings');
+  if (optWarnEl) {
+    if (optWarnings.length) {
+      optWarnEl.innerHTML = '<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:var(--rs);padding:6px 12px;font-size:.76rem;color:#856404;margin-bottom:8px">' +
+        '<strong>שדות רשות חלקיים:</strong> ' + optWarnings.join(' | ') +
+        '<br><span style="font-size:.72rem">לא כל המוצרים מכילים ערך בשדות אלו — הסינון עשוי לא לכלול את כולם</span></div>';
+    } else { optWarnEl.innerHTML = ''; }
+  }
+
   let tO2=0, tA2=0, tC2=0, tS2=0, tP2=0, tArr2=0, tRet2=0;
   sorted.forEach(r => { tO2+=r.o; tA2+=r.a; tC2+=r.c; tS2+=r.s; tP2+=r.pay; tArr2+=(r.arrived||0); tRet2+=(r.returned||0); });
 
@@ -5020,6 +5088,10 @@ function renderSubcatDetailTypesList() {
     const typeLabel = dt.inputType === 'number' ? '🔢 מספר' : (avStr ? '📋 רשימה' : '📝 טקסט');
     const typeBg = dt.inputType === 'number' ? '#e8f4ff' : (avStr ? '#f0f7ee' : '#fdf6e8');
     const typeColor = dt.inputType === 'number' ? '#1a73e8' : (avStr ? '#2e7d32' : '#e65100');
+    const isReq = dt.required !== false;
+    const reqLabel = isReq ? 'חובה' : 'רשות';
+    const reqBg = isReq ? '#fce4ec' : '#e8eaf6';
+    const reqColor = isReq ? '#c62828' : '#5c6bc0';
     return '<div draggable="true" data-dt-idx="' + idx + '" style="display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--rs);padding:10px 14px;margin-bottom:6px;cursor:grab" ' +
       'ondragstart="dtDragStart(event,' + idx + ')" ondragover="dtDragOver(event)" ondrop="dtDrop(event,' + idx + ')" ondragend="dtDragEnd(event)">' +
       '<span style="color:var(--fg3);font-size:1rem;cursor:grab;user-select:none" title="גרור לשינוי סדר">⠿</span>' +
@@ -5027,6 +5099,7 @@ function renderSubcatDetailTypesList() {
         '<div style="display:flex;align-items:center;gap:8px;margin-bottom:' + (avStr?'4':'0') + 'px">' +
           '<strong style="font-size:.9rem">' + esc(dt.label) + '</strong>' +
           '<span style="font-size:.72rem;padding:1px 7px;border-radius:10px;background:' + typeBg + ';color:' + typeColor + '">' + typeLabel + '</span>' +
+          '<span style="font-size:.72rem;padding:1px 7px;border-radius:10px;background:' + reqBg + ';color:' + reqColor + '">' + reqLabel + '</span>' +
         '</div>' +
         (avStr ? '<div style="font-size:.74rem;color:var(--fg3)">ערכים: ' + esc(avStr) + '</div>' : '') +
       '</div>' +
@@ -5052,12 +5125,14 @@ function showAddDetailTypeForm(editIdx) {
       document.getElementById('new-dt-type').value = typeVal;
       document.getElementById('new-dt-values').value = dt.allowedValues ? dt.allowedValues.join(', ') : '';
       document.getElementById('new-dt-values-wrap').style.display = typeVal === 'select' ? '' : 'none';
+      document.getElementById('new-dt-required').checked = dt.required !== false;
     }
   } else {
     document.getElementById('new-dt-label').value = '';
     document.getElementById('new-dt-type').value = 'text';
     document.getElementById('new-dt-values-wrap').style.display = 'none';
     document.getElementById('new-dt-values').value = '';
+    document.getElementById('new-dt-required').checked = true;
   }
   document.getElementById('new-dt-label').focus();
   document.getElementById('new-dt-type').onchange = function() {
@@ -5078,7 +5153,8 @@ function confirmAddDetailType() {
     if (avRaw) allowedValues = avRaw.split(',').map(v=>v.trim()).filter(Boolean);
   }
   if (!window._subcatDetailTypes) window._subcatDetailTypes = [];
-  const dt = { label, inputType };
+  const isRequired = document.getElementById('new-dt-required').checked;
+  const dt = { label, inputType, required: isRequired };
   if (allowedValues?.length) dt.allowedValues = allowedValues;
   const editIdx = parseInt(document.getElementById('dt-edit-idx').value);
   if (editIdx >= 0) {
