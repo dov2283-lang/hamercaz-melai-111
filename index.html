@@ -7232,7 +7232,7 @@ function qtGetDatalistOptions() {
 
 function qtRenderTable() {
   while (_qtRows.length < 3) {
-    const nr = { name:'', details:{}, qty:'', status:'', productId:'', newConfirmed:false };
+    const nr = { name:'', details:{}, qty:'', price:'', status:'', productId:'', newConfirmed:false };
     if (_qtPerRowFields.cat) nr.catId = document.getElementById('qt-cat').value;
     if (_qtPerRowFields.subcat) nr.subcatId = document.getElementById('qt-subcat').value;
     if (_qtPerRowFields.supplier) nr.supplierId = document.getElementById('qt-supplier').value;
@@ -7241,6 +7241,7 @@ function qtRenderTable() {
   }
   const dtCols = _qtDetailTypes;
   const prf = _qtPerRowFields;
+  const isSupply = document.getElementById('qt-type').value === 'supply';
   // thead — per-row columns between name and details
   let th = '<tr><th class="qt-row-num">#</th><th>מוצר</th>';
   let colOffset = 1;
@@ -7249,6 +7250,7 @@ function qtRenderTable() {
   if (prf.supplier) { th += '<th>ספק</th>'; colOffset++; }
   if (prf.date) { th += '<th style="width:120px">תאריך</th>'; colOffset++; }
   dtCols.forEach(dt => { th += '<th>' + esc(dt.label) + '</th>'; });
+  if (isSupply) th += '<th style="width:75px">מחיר</th>';
   th += '<th style="width:65px">כמות</th><th class="qt-status">סטטוס</th><th class="qt-actions">פעולות</th></tr>';
   document.getElementById('qt-thead').innerHTML = th;
   const dlOpts = qtGetDatalistOptions();
@@ -7304,6 +7306,12 @@ function qtRenderTable() {
       }
       col++;
     });
+    if (isSupply) {
+      tb += '<td><input type="number" min="0" step="0.01" value="' + esc(String(row.price||'')) + '" ' +
+        'style="font-size:.77rem;width:70px" placeholder="₪" ' +
+        'oninput="qtPriceChange(' + i + ',this.value)" onkeydown="qtCellKey(event,' + i + ',' + col + ')" data-col="' + col + '"></td>';
+      col++;
+    }
     tb += '<td><input class="qt-qty-input" type="number" min="0" value="' + esc(String(row.qty)) + '" ' +
       'oninput="qtQtyChange(' + i + ',this.value)" onkeydown="qtCellKey(event,' + i + ',' + col + ')" data-col="' + col + '"></td>';
     let statusHtml = '';
@@ -7355,7 +7363,7 @@ function qtRowInput(i, el) {
   _qtRows[i].newConfirmed = false;
   // auto-add row if typing in last row
   if (i === _qtRows.length - 1 && el.value.trim()) {
-    const nr = { name:'', details:{}, qty:'', status:'', productId:'', newConfirmed:false };
+    const nr = { name:'', details:{}, qty:'', price:'', status:'', productId:'', newConfirmed:false };
     if (_qtPerRowFields.cat) nr.catId = _qtRows[i].catId || document.getElementById('qt-cat').value;
     if (_qtPerRowFields.subcat) nr.subcatId = _qtRows[i].subcatId || document.getElementById('qt-subcat').value;
     if (_qtPerRowFields.supplier) nr.supplierId = _qtRows[i].supplierId || document.getElementById('qt-supplier').value;
@@ -7386,6 +7394,7 @@ function qtRowBlur(i, el) {
       if (exact) {
         _qtRows[i].status = 'matched';
         _qtRows[i].productId = exact.id;
+        if (!_qtRows[i].price && exact.price) _qtRows[i].price = exact.price;
       } else {
         _qtRows[i].status = 'new-unconfirmed';
         _qtRows[i].productId = '';
@@ -7393,6 +7402,7 @@ function qtRowBlur(i, el) {
     } else {
       _qtRows[i].status = 'matched';
       _qtRows[i].productId = matched[0].id;
+      if (!_qtRows[i].price && matched[0].price) _qtRows[i].price = matched[0].price;
     }
   } else {
     _qtRows[i].status = 'new-unconfirmed';
@@ -7406,6 +7416,10 @@ function qtDetailChange(i, label, value) {
   // re-check match
   qtRecheck(i);
   qtUpdateSummary();
+}
+
+function qtPriceChange(i, value) {
+  _qtRows[i].price = value;
 }
 
 function qtQtyChange(i, value) {
@@ -7429,6 +7443,7 @@ function qtRecheck(i) {
     if (exact) {
       _qtRows[i].status = 'matched';
       _qtRows[i].productId = exact.id;
+      if (!_qtRows[i].price && exact.price) _qtRows[i].price = exact.price;
     } else if (!_qtRows[i].newConfirmed) {
       _qtRows[i].status = 'new-unconfirmed';
       _qtRows[i].productId = '';
@@ -7436,6 +7451,7 @@ function qtRecheck(i) {
   } else if (matched.length && !filledKeys.length) {
     _qtRows[i].status = 'matched';
     _qtRows[i].productId = matched[0].id;
+    if (!_qtRows[i].price && matched[0].price) _qtRows[i].price = matched[0].price;
   } else if (name && !_qtRows[i].newConfirmed) {
     _qtRows[i].status = 'new-unconfirmed';
     _qtRows[i].productId = '';
@@ -7473,7 +7489,7 @@ function qtConfirmNew(i) {
 
 function qtDeleteRow(i) {
   _qtRows.splice(i, 1);
-  if (_qtRows.length < 3) _qtRows.push({ name:'', details:{}, qty:'', status:'', productId:'', newConfirmed:false });
+  if (_qtRows.length < 3) _qtRows.push({ name:'', details:{}, qty:'', price:'', status:'', productId:'', newConfirmed:false });
   qtRenderTable();
 }
 
@@ -7508,7 +7524,8 @@ function qtCellKey(e, rowIdx, colIdx) {
   if (e.key === 'Tab' || e.key === 'Enter') {
     e.preventDefault();
     const perRowCount = ['cat','subcat','supplier','date'].filter(f => _qtPerRowFields[f]).length;
-    const maxCol = perRowCount + _qtDetailTypes.length + 1; // per-row + details + qty
+    const isSupQT = document.getElementById('qt-type').value === 'supply';
+    const maxCol = perRowCount + _qtDetailTypes.length + (isSupQT ? 1 : 0) + 1; // per-row + details + price(supply) + qty
     let nextRow = rowIdx, nextCol = colIdx;
     if (e.shiftKey) {
       nextCol--;
@@ -7519,7 +7536,7 @@ function qtCellKey(e, rowIdx, colIdx) {
     }
     if (nextRow < 0) return;
     if (nextRow >= _qtRows.length) {
-      _qtRows.push({ name:'', details:{}, qty:'', status:'', productId:'', newConfirmed:false });
+      _qtRows.push({ name:'', details:{}, qty:'', price:'', status:'', productId:'', newConfirmed:false });
       qtRenderTable();
     }
     const nextTr = document.querySelector('#qt-tbody tr[data-qt-row="' + nextRow + '"]');
@@ -7710,7 +7727,7 @@ function qtProcessPaste() {
     const details = {};
     detailMap.forEach(dm => { if (cols[dm.idx]) details[dm.label] = cols[dm.idx].trim(); });
     const qty = qtyIdx >= 0 ? (cols[qtyIdx] || '').trim() : '';
-    const newRow = { name, details, qty, status:'', productId:'', newConfirmed:false };
+    const newRow = { name, details, qty, price:'', status:'', productId:'', newConfirmed:false };
     if (_qtPerRowFields.cat) newRow.catId = document.getElementById('qt-cat').value;
     if (_qtPerRowFields.subcat) newRow.subcatId = document.getElementById('qt-subcat').value;
     if (_qtPerRowFields.supplier) newRow.supplierId = document.getElementById('qt-supplier').value;
@@ -7809,12 +7826,14 @@ function qtShowPreview() {
     dupContainer.innerHTML = '<div class="qt-dup-warn">⚠️ <b>שורות כפולות:</b> ' + dupInfo.join(' | ') + '</div>';
   } else { dupContainer.innerHTML = ''; }
   // table — add per-row columns
+  const isSupPreview = document.getElementById('qt-type').value === 'supply';
   let th = '<tr><th>#</th><th>מוצר</th>';
   if (_qtPerRowFields.cat) th += '<th>קטגוריה</th>';
   if (_qtPerRowFields.subcat) th += '<th>תת קטגוריה</th>';
   if (_qtPerRowFields.supplier) th += '<th>ספק</th>';
   if (_qtPerRowFields.date) th += '<th>תאריך</th>';
   _qtDetailTypes.forEach(dt => { th += '<th>' + esc(dt.label) + '</th>'; });
+  if (isSupPreview) th += '<th>מחיר</th>';
   th += '<th>כמות</th><th>סטטוס</th></tr>';
   document.getElementById('qt-preview-thead').innerHTML = th;
   let tb = '';
@@ -7829,6 +7848,7 @@ function qtShowPreview() {
     _qtDetailTypes.forEach(dt => {
       tb += '<td>' + esc(row.details[dt.label] || '') + '</td>';
     });
+    if (isSupPreview) tb += '<td style="text-align:center">' + (row.price ? fmtMoney(row.price) : '—') + '</td>';
     tb += '<td style="text-align:center;font-weight:700">' + esc(String(row.qty)) + '</td>';
     const statText = row.status === 'matched' ? '✅ קיים' : row.status === 'new-confirmed' ? '⚠️ חדש' : '❓ לא מאושר';
     tb += '<td style="text-align:center">' + statText + '</td>';
@@ -7931,6 +7951,11 @@ async function qtSaveAll() {
         const rowSupplierId = _qtGetRowSupplierId(row);
         const supBody = { owner_id:ownerId, product_id:row.productId, date:rowDate, qty };
         if (rowSupplierId) supBody.supplier_id = rowSupplierId;
+        const rowPrice = parseFloat(row.price) || 0;
+        if (rowPrice) supBody.price = rowPrice;
+        const detailsObj = row.details || {};
+        const filledDetails = Object.fromEntries(Object.entries(detailsObj).filter(([k,v]) => v !== '' && v != null));
+        if (Object.keys(filledDetails).length) supBody.details = filledDetails;
         const existingSup = supply.find(s => s.product_id === row.productId && s.date === rowDate && s.supplier_id === (rowSupplierId||null) && Number(s.qty) === qty);
         if (!existingSup) {
           await sb('supply', { method:'POST', body:supBody });
