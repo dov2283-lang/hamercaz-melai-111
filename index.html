@@ -8054,8 +8054,12 @@ async function qtSaveAll() {
       const rowDate = _qtGetRowDate(row);
       if (type === 'count') {
         const cntBody = { owner_id:ownerId, product_id:row.productId, date:rowDate, count:qty };
+        const cntDetails = {};
+        const rowDets = row.details || {};
+        Object.entries(rowDets).forEach(([k,v]) => { if (v !== '' && v != null) cntDetails[k] = v; });
         const qtSupId = _qtGetRowSupplierId(row);
-        if (qtSupId) { const sup = suppliers.find(s => s.id === qtSupId); if (sup) cntBody.details = { 'חברה': sup.name }; }
+        if (qtSupId) { const sup = suppliers.find(s => s.id === qtSupId); if (sup) cntDetails['חברה'] = sup.name; }
+        if (Object.keys(cntDetails).length) cntBody.details = cntDetails;
         const existingCnt = counts.find(c => c.product_id === row.productId && c.date === rowDate && (c.details?.['חברה']||'') === (cntBody.details?.['חברה']||''));
         if (existingCnt) {
           await sb('counts?id=eq.' + existingCnt.id, { method:'PATCH', body:{ count:qty, ...(cntBody.details ? { details: cntBody.details } : {}) }, prefer:'return=minimal' });
