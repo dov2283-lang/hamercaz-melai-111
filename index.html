@@ -3652,13 +3652,18 @@ function _matchProductByDetails(baseProductId, detailsObj) {
   if (!base) return null;
   const formKeys = Object.keys(detailsObj).filter(k => detailsObj[k] !== '' && detailsObj[k] !== null && detailsObj[k] !== undefined);
   if (!formKeys.length) return null;
-  // חפש מוצר שבו כל שדות הטופס תואמים (שדות נוספים במוצר מתעלמים)
+  const dtKeys = getDetailTypes(base.subcategory_id).map(dt => dt.label);
   return products.find(p => {
     if (p.name !== base.name) return false;
     if (p.category_id !== base.category_id) return false;
     if ((p.subcategory_id||'') !== (base.subcategory_id||'')) return false;
     if (!p.details || typeof p.details !== 'object') return false;
-    return formKeys.every(k => String(p.details[k]||'') === String(detailsObj[k]));
+    if (!formKeys.every(k => String(p.details[k]||'') === String(detailsObj[k]))) return false;
+    // וודא שאין במוצר פרטים נוספים שלא מולאו בטופס
+    return dtKeys.every(k => {
+      if (formKeys.includes(k)) return true;
+      return !p.details[k] || String(p.details[k]) === '';
+    });
   }) || null;
 }
 
