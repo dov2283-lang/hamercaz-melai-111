@@ -2706,6 +2706,7 @@ function _prodFixedCols() {
     { id: 'barcode', label: 'ברקוד', sortable: true },
     { id: 'category', label: 'קטגוריה', sortable: true },
     { id: 'subcategory', label: 'תת-קטגוריה', sortable: true },
+    { id: 'supplier', label: 'ספק', sortable: true },
     { id: 'price', label: 'מחיר', sortable: true },
     { id: 'stock', label: 'מלאי', sortable: true }
   ];
@@ -2815,6 +2816,7 @@ function renderProducts() {
       case 'barcode': return p.barcode || '';
       case 'category': const cat = categories.find(c=>c.id===p.category_id); return cat?.name || '';
       case 'subcategory': const sub = getSubcat(p.subcategory_id); return sub?.name || '';
+      case 'supplier': const sup2 = suppliers.find(s=>s.id===p.supplier_id); return sup2?.name || '';
       case 'price': return Number(p.price) || 0;
       case 'stock': return currentStock(p.id);
       default: return '';
@@ -2847,6 +2849,7 @@ function renderProducts() {
           case 'barcode': row += '<td' + (canEdit ? ' data-editable ondblclick="startInlineEdit(this,\'' + p.id + '\',\'barcode\')" title="לחץ פעמיים לעריכה מהירה"' : '') + ' style="font-size:.8rem;direction:ltr">' + esc(p.barcode||'—') + '</td>'; break;
           case 'category': row += '<td>' + catBadge(p.category_id) + '</td>'; break;
           case 'subcategory': row += '<td style="font-size:.8rem;color:var(--fg2)">' + esc(sub?.name||'—') + '</td>'; break;
+          case 'supplier': { const sp = suppliers.find(s=>s.id===p.supplier_id); row += '<td style="font-size:.8rem">' + esc(sp?.name||'—') + '</td>'; } break;
           case 'price': row += '<td class="tbl-num"' + (canEdit ? ' data-editable ondblclick="startInlineEdit(this,\'' + p.id + '\',\'price\')" title="לחץ פעמיים לעריכה מהירה"' : '') + '>' + fmtMoney(p.price) + '</td>'; break;
           case 'stock': row += '<td class="tbl-num" style="font-weight:700;color:' + (inactive?'var(--fg3)':(stk===0?'var(--err)':'var(--ok)')) + '">' + stk + '</td>'; break;
         }
