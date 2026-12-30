@@ -3194,12 +3194,11 @@ async function saveProduct() {
       details[key] = el.type === 'number' ? (parseFloat(val) || val) : val;
     }
   });
-  // בדיקת שדות חובה
+  // אזהרה על שדות חובה חסרים — מאפשר שמירה עם אישור
   const reqDts = getDetailTypes(subcatId).filter(dt => dt.required !== false);
   const missingReq = reqDts.filter(dt => !details[dt.label]);
   if (missingReq.length) {
-    alert('נא למלא שדות חובה: ' + missingReq.map(dt => dt.label).join(', '));
-    return;
+    if (!confirm('שדות חובה חסרים: ' + missingReq.map(dt => dt.label).join(', ') + '\nהמוצר יישמר ללא פרטים אלו. להמשיך?')) return;
   }
 
   const data = {
@@ -3320,11 +3319,14 @@ async function saveQuickProduct() {
     const v = el.value.trim();
     if (v) details[k] = el.type === 'number' ? (parseFloat(v) || v) : v;
   });
-  // בדיקת שדות חובה
+  // אזהרה על שדות חובה חסרים — מאפשר שמירה עם אישור
   if (subcatId) {
     const reqDts = getDetailTypes(subcatId).filter(dt => dt.required !== false);
     const missingReq = reqDts.filter(dt => !details[dt.label]);
-    if (missingReq.length) { errEl.textContent = 'נא למלא שדות חובה: ' + missingReq.map(dt => dt.label).join(', '); return; }
+    if (missingReq.length) {
+      if (!confirm('שדות חובה חסרים: ' + missingReq.map(dt => dt.label).join(', ') + '\nהמוצר יישמר ללא פרטים אלו. להמשיך?')) return;
+      errEl.textContent = '';
+    }
   }
   const body = { name, owner_id: orgOwnerId(), category_id: catId, is_active: true };
   if (subcatId) body.subcategory_id = subcatId;
@@ -3911,12 +3913,14 @@ async function saveSupply(mode) {
     ...(Object.keys(supDetails).length ? { details: supDetails } : {})
   };
   if (!data.product_id || !data.date) { alert('נא לבחור תאריך ומוצר'); return; }
-  // בדיקת שדות חובה באספקה
+  // אזהרה על שדות חובה חסרים באספקה — מאפשר שמירה עם אישור
   const supProd = getProduct(data.product_id);
   if (supProd) {
     const reqDts = getDetailTypes(supProd.subcategory_id).filter(dt => dt.required !== false);
     const missingReq = reqDts.filter(dt => !supDetails[dt.label]);
-    if (missingReq.length) { alert('נא למלא שדות חובה: ' + missingReq.map(dt => dt.label).join(', ')); return; }
+    if (missingReq.length) {
+      if (!confirm('שדות חובה חסרים: ' + missingReq.map(dt => dt.label).join(', ') + '\nהרשומה תישמר ללא פרטים אלו. להמשיך?')) return;
+    }
   }
   // שמור snapshot של הנתונים לפני שליחה (לשכפול)
   const snapshot = mode === 'duplicate' ? {
@@ -4287,12 +4291,14 @@ async function saveCount(mode) {
     ...(Object.keys(cntDetails).length ? { details: cntDetails } : {})
   };
   if (!data.product_id || !data.date) { alert('נא לבחור תאריך ומוצר'); return; }
-  // בדיקת שדות חובה בספירה
+  // אזהרה על שדות חובה חסרים בספירה — מאפשר שמירה עם אישור
   const cntProd = getProduct(data.product_id);
   if (cntProd) {
     const reqDts = getDetailTypes(cntProd.subcategory_id).filter(dt => dt.required !== false);
     const missingReq = reqDts.filter(dt => !cntDetails[dt.label]);
-    if (missingReq.length) { alert('נא למלא שדות חובה: ' + missingReq.map(dt => dt.label).join(', ')); return; }
+    if (missingReq.length) {
+      if (!confirm('שדות חובה חסרים: ' + missingReq.map(dt => dt.label).join(', ') + '\nהספירה תישמר ללא פרטים אלו. להמשיך?')) return;
+    }
   }
   const snapshot = mode === 'duplicate' ? {
     date: data.date, product_id: data.product_id, count: data.count,
@@ -4729,7 +4735,8 @@ function renderRpTable() {
   _renderThead('rp', columns, false, '');
   _renderFilterBar('rp', columns);
 
-  // בדיקת אזהרת שדות רשות — רק לעמודות פרט
+  // בדיקת אזהרת שדות חסרים — חובה ורשות
+  let reqWarnings = [];
   let optWarnings = [];
   columns.forEach(col => {
     if (col.type !== 'detail') return;
@@ -4737,23 +4744,32 @@ function renderRpTable() {
     for (const scId of subcatIds) {
       const dts = getDetailTypes(scId);
       const dtDef = dts.find(d => d.label === col.detailKey);
-      if (!dtDef || dtDef.required !== false) continue;
+      if (!dtDef) continue;
+      const isReq = dtDef.required !== false;
       const scRows = rows.filter(r => r.p.subcategory_id === scId);
       const filled = scRows.filter(r => r.p.details?.[col.detailKey]);
       if (filled.length < scRows.length) {
         const pct = Math.round((filled.length / scRows.length) * 100);
         const sub = getSubcat(scId);
-        optWarnings.push(esc(col.detailKey) + ' (' + esc(sub?.name||'') + '): ' + filled.length + '/' + scRows.length + ' (' + pct + '%)');
+        const msg = esc(col.detailKey) + ' (' + esc(sub?.name||'') + '): ' + filled.length + '/' + scRows.length + ' (' + pct + '%)';
+        if (isReq) reqWarnings.push(msg); else optWarnings.push(msg);
       }
     }
   });
   const optWarnEl = document.getElementById('rp-opt-warnings');
   if (optWarnEl) {
+    let html = '';
+    if (reqWarnings.length) {
+      html += '<div style="background:#f8d7da;border:1px solid #f5c6cb;border-radius:var(--rs);padding:6px 12px;font-size:.76rem;color:#721c24;margin-bottom:8px">' +
+        '<strong>שדות חובה חסרים:</strong> ' + reqWarnings.join(' | ') +
+        '<br><span style="font-size:.72rem">מוצרים אלו נשמרו ללא שדות חובה — הם מוצגים עם "—" בעמודת הפרט</span></div>';
+    }
     if (optWarnings.length) {
-      optWarnEl.innerHTML = '<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:var(--rs);padding:6px 12px;font-size:.76rem;color:#856404;margin-bottom:8px">' +
+      html += '<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:var(--rs);padding:6px 12px;font-size:.76rem;color:#856404;margin-bottom:8px">' +
         '<strong>שדות רשות חלקיים:</strong> ' + optWarnings.join(' | ') +
         '<br><span style="font-size:.72rem">לא כל המוצרים מכילים ערך בשדות אלו — הסינון עשוי לא לכלול את כולם</span></div>';
-    } else { optWarnEl.innerHTML = ''; }
+    }
+    optWarnEl.innerHTML = html;
   }
 
   let tO2=0, tA2=0, tC2=0, tS2=0, tP2=0, tArr2=0, tRet2=0;
@@ -7501,11 +7517,18 @@ function qtRowBlur(i, el) {
   if (catId) matched = matched.filter(p => p.category_id === catId);
   if (subcatId) matched = matched.filter(p => p.subcategory_id === subcatId);
   if (matched.length) {
-    // check if details also match
     const detailsObj = _qtRows[i].details;
     const filledKeys = Object.keys(detailsObj).filter(k => detailsObj[k] !== '' && detailsObj[k] != null);
     if (filledKeys.length) {
-      const exact = matched.find(p => p.details && filledKeys.every(k => String(p.details[k]||'') === String(detailsObj[k])));
+      const dtKeys = subcatId ? getDetailTypes(subcatId).map(dt => dt.label) : [];
+      const exact = matched.find(p => {
+        if (!p.details) return false;
+        if (!filledKeys.every(k => String(p.details[k]||'') === String(detailsObj[k]))) return false;
+        return dtKeys.every(k => {
+          if (filledKeys.includes(k)) return true;
+          return !p.details[k] || String(p.details[k]) === '';
+        });
+      });
       if (exact) {
         _qtRows[i].status = 'matched';
         _qtRows[i].productId = exact.id;
@@ -7554,7 +7577,15 @@ function qtRecheck(i) {
   const detailsObj = _qtRows[i].details;
   const filledKeys = Object.keys(detailsObj).filter(k => detailsObj[k] !== '' && detailsObj[k] != null);
   if (matched.length && filledKeys.length) {
-    const exact = matched.find(p => p.details && filledKeys.every(k => String(p.details[k]||'') === String(detailsObj[k])));
+    const dtKeys = subcatId ? getDetailTypes(subcatId).map(dt => dt.label) : [];
+    const exact = matched.find(p => {
+      if (!p.details) return false;
+      if (!filledKeys.every(k => String(p.details[k]||'') === String(detailsObj[k]))) return false;
+      return dtKeys.every(k => {
+        if (filledKeys.includes(k)) return true;
+        return !p.details[k] || String(p.details[k]) === '';
+      });
+    });
     if (exact) {
       _qtRows[i].status = 'matched';
       _qtRows[i].productId = exact.id;
@@ -8039,7 +8070,15 @@ async function qtSaveAll() {
       if (rSubcatId) matched = matched.filter(p => p.subcategory_id === rSubcatId);
       const filledKeys = Object.keys(detailsObj);
       if (filledKeys.length) {
-        const exact = matched.find(p => p.details && filledKeys.every(k => String(p.details[k]||'') === String(detailsObj[k])));
+        const dtKeys = rSubcatId ? getDetailTypes(rSubcatId).map(dt => dt.label) : [];
+        const exact = matched.find(p => {
+          if (!p.details) return !filledKeys.length;
+          if (!filledKeys.every(k => String(p.details[k]||'') === String(detailsObj[k]))) return false;
+          return dtKeys.every(k => {
+            if (filledKeys.includes(k)) return true;
+            return !p.details[k] || String(p.details[k]) === '';
+          });
+        });
         if (exact) row.productId = exact.id;
       } else if (matched.length) {
         row.productId = matched[0].id;
